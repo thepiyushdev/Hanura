@@ -1,6 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Surfaces -->
     <color name="bg">#0B0E14</color>
+    <color name="surface">#141923</color>
+    <color name="surface_raised">#1A2030</color>
+    <color name="hairline">#232A3B</color>
+    <color name="border_strong">#3A4358</color>
+
+    <!-- Text -->
     <color name="text_primary">#E8ECF4</color>
+    <color name="text_secondary">#8A93A6</color>
+    <color name="text_disabled">#5A6478</color>
+
+    <!-- Accent 1: Esports Lime (primary CTAs, active states) -->
     <color name="lime">#C6FF00</color>
+    <color name="lime_pressed">#A8D900</color>
+    <color name="lime_edge">#7A9E00</color>
+    <color name="lime_tint">#1B2409</color>
+    <color name="on_lime">#0B0E14</color>
+
+    <!-- Accent 2: Coin Gold (coin values and coin badges ONLY) -->
+    <color name="gold">#FFB800</color>
+    <color name="gold_dark">#8A5F00</color>
+    <color name="gold_tint">#2A2108</color>
+
+    <!-- Status (errors and validation only) -->
+    <color name="error">#FF4D4F</color>
+    <color name="error_tint">#2A1517</color>
+
+    <!-- Utility -->
+    <color name="ripple_light">#1FFFFFFF</color>
+    <color name="ripple_dark">#33000000</color>
+    <color name="scrim">#99000000</color>
+    <color name="transparent">#00000000</color>
 </resources>

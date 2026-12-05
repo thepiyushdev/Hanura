@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- ===== Buttons (use with androidx.appcompat.widget.AppCompatButton) ===== -->
+    <style name="Widget.Hanura.Button" parent="Widget.AppCompat.Button">
+        <item name="android:textAppearance">@style/TextAppearance.Hanura.Button</item>
+        <item name="android:textColor">@color/btn_secondary_text</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">@dimen/button_height</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingStart">@dimen/space_lg</item>
+        <item name="android:paddingEnd">@dimen/space_lg</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="backgroundTint">@null</item>
+    </style>
+
+    <style name="Widget.Hanura.Button.Primary">
+        <item name="android:background">@drawable/bg_button_primary</item>
+        <item name="android:textColor">@color/btn_primary_text</item>
+        <item name="android:paddingBottom">@dimen/button_edge</item>
+    </style>
+
+    <style name="Widget.Hanura.Button.Primary.Compact">
+        <item name="android:minHeight">@dimen/button_height_compact</item>
+    </style>
+
+    <style name="Widget.Hanura.Button.Secondary">
+        <item name="android:background">@drawable/bg_button_secondary</item>
+        <item name="android:textColor">@color/btn_secondary_text</item>
+    </style>
+
+    <!-- Optional ad booster: same look as secondary; pair it with a Badge.Ad -->
+    <style name="Widget.Hanura.Button.Booster" parent="Widget.Hanura.Button.Secondary" />
+
+    <style name="Widget.Hanura.Button.Text">
+        <item name="android:background">@drawable/bg_button_text</item>
+        <item name="android:textColor">@color/btn_text_text</item>
+        <item name="android:minHeight">@dimen/button_height_compact</item>
+    </style>
+
+    <!-- ===== Cards ===== -->
+    <style name="Widget.Hanura.Card" parent="">
+        <item name="android:background">@drawable/bg_card</item>
+        <item name="android:padding">@dimen/space_lg</item>
+    </style>
+
+    <style name="Widget.Hanura.Card.Clickable">
+        <item name="android:background">@drawable/bg_card_clickable</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="Widget.Hanura.Card.Live">
+        <item name="android:background">@drawable/bg_card_live</item>
+    </style>
+
+    <style name="Widget.Hanura.Card.Inset">
+        <item name="android:background">@drawable/bg_inset</item>
+        <item name="android:padding">@dimen/space_md</item>
+    </style>
+
+    <!-- ===== Coin pill (top bar) ===== -->
+    <style name="Widget.Hanura.CoinPill" parent="">
+        <item name="android:background">@drawable/bg_pill_coin</item>
+        <item name="android:minHeight">@dimen/coin_pill_height</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">@dimen/space_md</item>
+        <item name="android:paddingEnd">@dimen/space_md</item>
+    </style>
+
+    <style name="Widget.Hanura.CoinPill.Text" parent="">
+        <item name="android:textAppearance">@style/TextAppearance.Hanura.CoinPill</item>
+        <item name="android:layout_marginStart">6dp</item>
+    </style>
+
+    <!-- ===== Chips (TextView; toggle with setSelected) ===== -->
+    <style name="Widget.Hanura.Chip" parent="">
+        <item name="android:background">@drawable/bg_chip</item>
+        <item name="android:textAppearance">@style/TextAppearance.Hanura.Chip</item>
+        <item name="android:textColor">@color/chip_text</item>
+        <item name="android:minHeight">@dimen/chip_height</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingStart">@dimen/space_md</item>
+        <item name="android:paddingEnd">@dimen/space_md</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!-- ===== Badges (TextView) ===== -->
+    <style name="Widget.Hanura.Badge" parent="">
+        <item name="android:textAppearance">@style/TextAppearance.Hanura.Badge</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingBottom">2dp</item>
+        <item name="android:background">@drawable/bg_badge_neutral</item>
+        <item name="android:textColor">@color/text_secondary</item>
+    </style>
+
+    <style name="Widget.Hanura.Badge.Gold">
+        <item name="android:background">@drawable/bg_badge_gold</item>
+        <item name="android:textColor">@color/gold</item>
+    </style>
+
+    <style name="Widget.Hanura.Badge.Lime">
+        <item name="android:background">@drawable/bg_badge_lime</item>
+        <item name="android:textColor">@color/on_lime</item>
+    </style>
+
+    <style name="Widget.Hanura.Badge.LimeOutline">
+        <item name="android:background">@drawable/bg_badge_lime_outline</item>
+        <item name="android:textColor">@color/lime</item>
+    </style>
+
+    <style name="Widget.Hanura.Badge.Neutral" />
+
+    <style name="Widget.Hanura.Badge.Error">
+        <item name="android:background">@drawable/bg_badge_error</item>
+        <item name="android:textColor">@color/error</item>
+    </style>
+
+    <style name="Widget.Hanura.Badge.Ad">
+        <item name="android:background">@drawable/bg_badge_ad</item>
+        <item name="android:textColor">@color/text_secondary</item>
+    </style>
+
+    <!-- ===== Input (EditText) ===== -->
+    <style name="Widget.Hanura.EditText" parent="Widget.AppCompat.EditText">
+        <item name="android:background">@drawable/bg_input</item>
+        <item name="android:textAppearance">@style/TextAppearance.Hanura.Subtitle</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textColorHint">@color/text_disabled</item>
+        <item name="android:minHeight">@dimen/button_height</item>
+        <item name="android:paddingStart">@dimen/space_lg</item>
+        <item name="android:paddingEnd">@dimen/space_lg</item>
+        <item name="android:singleLine">true</item>
+        <item name="backgroundTint">@null</item>
+    </style>
+
+    <!-- ===== Bottom nav ===== -->
+    <style name="Widget.Hanura.BottomNav" parent="">
+        <item name="android:background">@drawable/bg_bottom_nav</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:minHeight">@dimen/bottom_nav_height</item>
+    </style>
+
+    <style name="Widget.Hanura.NavItem" parent="">
+        <item name="android:background">@drawable/bg_nav_item</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="Widget.Hanura.NavLabel" parent="">
+        <item name="android:textAppearance">@style/TextAppearance.Hanura.NavLabel</item>
+        <item name="android:textColor">@color/nav_item_tint</item>
+    </style>
+
+    <!-- ===== Shapes ===== -->
+    <style name="ShapeAppearance.Hanura.Small" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/radius_chip</item>
+    </style>
+
+    <style name="ShapeAppearance.Hanura.Medium" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/radius_card</item>
+    </style>
+
+    <style name="ShapeAppearance.Hanura.Large" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/radius_sheet</item>
+    </style>
+
+    <style name="ShapeAppearanceOverlay.Hanura.Sheet" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">@dimen/radius_sheet</item>
+        <item name="cornerSizeTopRight">@dimen/radius_sheet</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+
+    <!-- ===== Bottom sheet ===== -->
+    <style name="Widget.Hanura.BottomSheet" parent="Widget.Material3.BottomSheet">
+        <item name="backgroundTint">@color/surface_raised</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Hanura.Sheet</item>
+    </style>
+
+    <style name="ThemeOverlay.Hanura.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.Hanura.BottomSheet</item>
+    </style>
+
+    <!-- ===== Dialog (Force Update, confirmations) ===== -->
+    <style name="Widget.Hanura.DialogButton.Positive" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:textColor">@color/lime</item>
+    </style>
+
+    <style name="Widget.Hanura.DialogButton.Negative" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:textColor">@color/text_secondary</item>
+    </style>
+
+    <style name="ThemeOverlay.Hanura.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/surface_raised</item>
+        <item name="colorSurfaceContainerHigh">@color/surface_raised</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.Hanura.DialogButton.Positive</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.Hanura.DialogButton.Negative</item>
+    </style>
+
+    <!-- ===== Snackbar ===== -->
+    <style name="Widget.Hanura.Snackbar" parent="Widget.Material3.Snackbar">
+        <item name="backgroundTint">@color/surface_raised</item>
+    </style>
+
+    <style name="Widget.Hanura.Snackbar.Text" parent="Widget.Material3.Snackbar.TextView">
+        <item name="android:textColor">@color/text_primary</item>
+    </style>
+
+    <style name="Widget.Hanura.Snackbar.Button" parent="Widget.Material3.Button.TextButton.Snackbar">
+        <item name="android:textColor">@color/lime</item>
+    </style>
+
+</resources>
