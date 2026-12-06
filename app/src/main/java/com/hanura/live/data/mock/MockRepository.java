@@ -207,6 +207,21 @@ public final class MockRepository {
         dispatchUser(null);
     }
 
+    /** Bridge for Step 7A: updates local session with live Supabase user. */
+    public synchronized void applyRemoteUser(User remoteUser) {
+        if (remoteUser == null) return;
+        user = remoteUser;
+        prefs.edit()
+                .putBoolean(K_SIGNED_IN, true)
+                .putString(K_NAME, remoteUser.getName())
+                .putString(K_EMAIL, remoteUser.getEmail())
+                .putInt(K_COINS, remoteUser.getCoins())
+                .putInt(K_STREAK, remoteUser.getStreakDay())
+                .apply();
+        dispatchUser(user);
+        dispatchBalance(user.getCoins());
+    }
+
     public User getUser() {
         return user;
     }

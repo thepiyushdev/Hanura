@@ -17,15 +17,17 @@ import androidx.fragment.app.FragmentTransaction;
 import com.hanura.live.data.mock.MockRepository;
 import com.hanura.live.data.model.AppConfig;
 import com.hanura.live.data.model.User;
+import com.hanura.live.data.remote.SupabaseClient;
 import com.hanura.live.ui.arena.ArenaFragment;
 import com.hanura.live.ui.common.ForceUpdateDialog;
+import com.hanura.live.ui.common.Msg;
 import com.hanura.live.ui.earn.EarnFragment;
 import com.hanura.live.ui.home.HomeFragment;
 import com.hanura.live.ui.login.LoginActivity;
 import com.hanura.live.ui.wallet.WalletFragment;
 import com.hanura.live.util.CoinCounter;
 
-/** App shell: top bar + fragment container + custom 4-tab bottom navigation. */
+/** App shell: top bar + 4-tab bottom nav + live Supabase profile & Force Update sync. */
 public class MainActivity extends AppCompatActivity implements MockRepository.Listener {
 
     private static final String KEY_TAB = "tab";
@@ -57,7 +59,7 @@ public class MainActivity extends AppCompatActivity implements MockRepository.Li
         super.onCreate(savedInstanceState);
 
         repo = MockRepository.get();
-        if (!repo.isSignedIn()) {
+        if (!SupabaseClient.get().hasSession() || !repo.isSignedIn()) {
             redirected = true;
             startActivity(new Intent(this, LoginActivity.class));
             finish();
@@ -70,7 +72,6 @@ public class MainActivity extends AppCompatActivity implements MockRepository.Li
 
         buildBottomNav();
 
-        // Tapping the coin pill jumps straight to the Wallet tab.
         findViewById(R.id.coin_pill).setOnClickListener(v -> selectTab(TAB_WALLET));
 
         // Debug: long-press the Hanura logo to preview the Force Update dialog.
@@ -93,7 +94,7 @@ public class MainActivity extends AppCompatActivity implements MockRepository.Li
 
         boolean restoreDebug = savedInstanceState != null
                 && savedInstanceState.getBoolean(KEY_DEBUG_DIALOG, false);
-        checkForUpdate(restoreDebug);
+        if (restoreDebug) showDebugUpdateDialog();
     }
 
     @Override
@@ -103,6 +104,7 @@ public class MainActivity extends AppCompatActivity implements MockRepository.Li
         repo.addListener(this);
         coinCounter.setImmediate(repo.getCoins());
         updateTitle();
+        syncWithSupabase();
     }
 
     @Override
@@ -127,6 +129,34 @@ public class MainActivity extends AppCompatActivity implements MockRepository.Li
         super.onDestroy();
     }
 
+    // ------------------------------------------------------------ Live Supabase sync
+
+    private void syncWithSupabase() {
+        SupabaseClient.get().syncProfileAndConfig(new SupabaseClient.SyncCallback() {
+            @Override
+            public void onSynced(User user, AppConfig config) {
+                if (isFinishing() || isDestroyed()) return;
+                if (user != null) {
+                    repo.applyRemoteUser(user);
+                }
+                if (config != null && config.isUpdateAvailable(BuildConfig.VERSION_CODE)) {
+                    showUpdateDialog(config, config.forceUpdate, false);
+                }
+            }
+
+            @Override
+            public void onSessionExpired(String reason) {
+                if (isFinishing() || isDestroyed()) return;
+                repo.signOut();
+            }
+
+            @Override
+            public void onNetworkError(String message) {
+                // Silent offline fallback: keep cached user visible.
+            }
+        });
+    }
+
     // ------------------------------------------------------------ MockRepository.Listener
 
     @Override
@@ -137,6 +167,7 @@ public class MainActivity extends AppCompatActivity implements MockRepository.Li
     @Override
     public void onUserChanged(User user) {
         if (user == null) {
+            SupabaseClient.get().clearSession();
             startActivity(new Intent(this, LoginActivity.class));
             finish();
         } else {
@@ -161,7 +192,6 @@ public class MainActivity extends AppCompatActivity implements MockRepository.Li
         }
     }
 
-    /** Switches tabs with show/hide so each fragment keeps its state. */
     public void selectTab(int index) {
         FragmentManager fm = getSupportFragmentManager();
         FragmentTransaction tx = fm.beginTransaction().setReorderingAllowed(true);
@@ -214,15 +244,6 @@ public class MainActivity extends AppCompatActivity implements MockRepository.Li
     }
 
     // ------------------------------------------------------------ force update
-
-    private void checkForUpdate(boolean restoreDebug) {
-        AppConfig config = repo.getAppConfig();
-        if (config.isUpdateAvailable(BuildConfig.VERSION_CODE)) {
-            showUpdateDialog(config, config.forceUpdate, false);
-        } else if (restoreDebug) {
-            showDebugUpdateDialog();
-        }
-    }
 
     private void showDebugUpdateDialog() {
         AppConfig real = repo.getAppConfig();
