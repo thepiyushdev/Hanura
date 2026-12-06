@@ -27,11 +27,6 @@ android {
     }
 }
 
-repositories {
-    google()
-    mavenCentral()
-    maven { url 'https://artifactory.yandex.net/artifactory/yandex-mobile-ads/' }
-}
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
@@ -46,5 +41,5 @@ dependencies {
     implementation 'com.startapp:inapp-sdk:5.0.2'
 
     // Yandex Mobile Ads SDK
-    implementation 'com.yandex.ads:mobileads:7.4.0'
+    implementation 'com.yandex.android:mobileads:7.4.0'
 }

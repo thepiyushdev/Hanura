@@ -101,7 +101,7 @@ public final class RewardedAdManager {
             public void onFailedToReceiveAd(@Nullable Ad failed) {
                 // Fallback to Yandex if Start.io fails
                 try {
-                    com.yandex.mobile.ads.common.AdRequest request = new com.yandex.mobile.ads.common.AdRequest.Builder().build();
+                    com.yandex.mobile.ads.common.AdRequestConfiguration request = new com.yandex.mobile.ads.common.AdRequestConfiguration.Builder(AdConfig.YANDEX_REWARDED_UNIT_ID).build();
                     if (yandexLoader != null) {
                         yandexLoader.loadAd(request);
                     } else {
