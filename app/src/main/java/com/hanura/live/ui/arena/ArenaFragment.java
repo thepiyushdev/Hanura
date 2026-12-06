@@ -31,7 +31,7 @@ import com.hanura.live.util.CoinFormat;
 import java.util.List;
 import java.util.Locale;
 
-/** Arena tab: Daily Gaming Quiz (BGMI/FF/HCR) + Daily Giveaway Pool. */
+/** Arena tab wired to live Supabase complete_daily_quiz & enter_giveaway RPCs. */
 public class ArenaFragment extends Fragment {
 
     private static final String[] LETTERS = {"A", "B", "C", "D"};
@@ -49,7 +49,7 @@ public class ArenaFragment extends Fragment {
         }
     };
 
-    private int gwSecondsLeft = 22462; // ~06:14:22 to daily draw
+    private int gwSecondsLeft = 22462;
     private final Runnable gwTick = new Runnable() {
         @Override
         public void run() {
@@ -66,6 +66,8 @@ public class ArenaFragment extends Fragment {
     private boolean outOfLives;
     private boolean answeringLocked;
     private boolean extraLifeUsed;
+    private boolean quizSubmitting;
+    private boolean gwBusy;
     private int currentIndex;
     private int lives;
     private int correctCount;
@@ -168,12 +170,6 @@ public class ArenaFragment extends Fragment {
         chipHcr.setEnabled(!locked);
     }
 
-    private String gameLabel() {
-        if ("ff".equals(selectedGame)) return getString(R.string.quiz_game_ff);
-        if ("hcr".equals(selectedGame)) return getString(R.string.quiz_game_hcr);
-        return getString(R.string.quiz_game_bgmi);
-    }
-
     private void renderQuizState() {
         updateGameChips();
         if (repo.isQuizCompletedToday()) {
@@ -195,6 +191,7 @@ public class ArenaFragment extends Fragment {
             quizOutGroup.setVisibility(View.VISIBLE);
             quizDoneGroup.setVisibility(View.GONE);
             extraLifeRow.setVisibility(extraLifeUsed ? View.GONE : View.VISIBLE);
+            btnQuizCollect.setEnabled(!quizSubmitting);
             btnQuizCollect.setText(getString(R.string.quiz_finish_now,
                     correctCount * MockRepository.QUIZ_COINS_PER_RIGHT));
         } else if (playing) {
@@ -218,6 +215,7 @@ public class ArenaFragment extends Fragment {
         outOfLives = false;
         answeringLocked = false;
         extraLifeUsed = false;
+        quizSubmitting = false;
         currentIndex = 0;
         lives = START_LIVES;
         correctCount = 0;
@@ -303,24 +301,44 @@ public class ArenaFragment extends Fragment {
     }
 
     private void finishQuiz() {
-        playing = false;
-        outOfLives = false;
-        int reward = correctCount * MockRepository.QUIZ_COINS_PER_RIGHT;
-        repo.completeQuizToday(gameLabel(), correctCount, reward);
-        renderQuizState();
-        if (reward > 0) {
-            Msg.show(requireView(), getString(R.string.code_success, reward));
-        }
+        if (quizSubmitting) return;
+        quizSubmitting = true;
+        btnQuizCollect.setEnabled(false);
+
+        repo.completeQuizLive(selectedGame, correctCount, new MockRepository.ActionCallback() {
+            @Override
+            public void onSuccess(int reward, int newBalance) {
+                if (!isAdded() || getView() == null) return;
+                quizSubmitting = false;
+                playing = false;
+                outOfLives = false;
+                renderQuizState();
+                if (reward > 0) {
+                    Msg.show(requireView(), getString(R.string.code_success, reward));
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                if (!isAdded() || getView() == null) return;
+                quizSubmitting = false;
+                playing = false;
+                outOfLives = false;
+                renderQuizState();
+                Msg.show(requireView(), message);
+            }
+        });
     }
 
-    // ------------------------------------------------------------ Giveaway flow
+    // ------------------------------------------------------------ Giveaway flow (live)
 
     private void renderGiveaway() {
         GiveawayInfo info = repo.getGiveawayInfo();
         gwMeta.setText(getString(R.string.gw_prize_meta, CoinFormat.coins(info.totalPoolTickets)));
         gwUserTickets.setText(getString(R.string.gw_your_tickets, info.userTickets));
 
-        btnGwFree.setEnabled(!info.freeAdTicketUsed);
+        btnGwEnter.setEnabled(!gwBusy);
+        btnGwFree.setEnabled(!gwBusy && !info.freeAdTicketUsed);
         btnGwFree.setText(info.freeAdTicketUsed ? R.string.gw_free_used : R.string.gw_free_btn);
     }
 
@@ -333,24 +351,58 @@ public class ArenaFragment extends Fragment {
     }
 
     private void onBuyGiveawayTicket() {
-        if (repo.enterGiveawayWithCoins()) {
-            GiveawayInfo info = repo.getGiveawayInfo();
-            btnGwEnter.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
-            renderGiveaway();
-            Msg.show(requireView(), getString(R.string.gw_entered_msg, info.userTickets));
-        } else {
+        if (gwBusy) return;
+        if (repo.getCoins() < MockRepository.GIVEAWAY_TICKET_COST) {
             Msg.show(requireView(), R.string.gw_not_enough);
+            return;
         }
+        gwBusy = true;
+        renderGiveaway();
+
+        repo.enterGiveawayLive(false, new MockRepository.ActionCallback() {
+            @Override
+            public void onSuccess(int totalUserTickets, int newBalance) {
+                if (!isAdded() || getView() == null) return;
+                gwBusy = false;
+                btnGwEnter.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+                renderGiveaway();
+                Msg.show(requireView(), getString(R.string.gw_entered_msg, totalUserTickets));
+            }
+
+            @Override
+            public void onError(String message) {
+                if (!isAdded() || getView() == null) return;
+                gwBusy = false;
+                renderGiveaway();
+                Msg.show(requireView(), message);
+            }
+        });
     }
 
     private void onFreeGiveawayTicketAd() {
-        if (repo.getGiveawayInfo().freeAdTicketUsed) return;
+        if (gwBusy || repo.getGiveawayInfo().freeAdTicketUsed) return;
         MockAdDialog.show(requireActivity(), () -> {
             if (!isAdded() || getView() == null) return;
-            if (repo.claimFreeGiveawayTicket()) {
-                renderGiveaway();
-                Msg.show(requireView(), R.string.gw_free_msg);
-            }
+            gwBusy = true;
+            renderGiveaway();
+
+            repo.enterGiveawayLive(true, new MockRepository.ActionCallback() {
+                @Override
+                public void onSuccess(int totalUserTickets, int newBalance) {
+                    if (!isAdded() || getView() == null) return;
+                    gwBusy = false;
+                    renderGiveaway();
+                    Msg.show(requireView(), R.string.gw_free_msg);
+                }
+
+                @Override
+                public void onError(String message) {
+                    if (!isAdded() || getView() == null) return;
+                    gwBusy = false;
+                    renderGiveaway();
+                    Msg.show(requireView(), message);
+                }
+            });
         });
     }
 }

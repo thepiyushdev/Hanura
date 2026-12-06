@@ -34,7 +34,7 @@ import com.hanura.live.ui.common.Msg;
 
 import java.util.Locale;
 
-/** Daily hub: live secret code, 7-day check-in with optional 2x boost, quick jumps. */
+/** Daily hub wired to live Supabase RPCs (Secret Code, Daily Check-in, 2x Boost). */
 public class HomeFragment extends Fragment {
 
     private static final int CODE_WINDOW_SECONDS = 300;
@@ -45,10 +45,7 @@ public class HomeFragment extends Fragment {
     private final MockRepository.Listener repoListener = new MockRepository.Listener() {
         @Override
         public void onProgressChanged() {
-            if (getView() != null) {
-                renderCheckIn();
-                renderCodeState();
-            }
+            if (isAdded() && getView() != null) renderCheckIn();
         }
     };
 
@@ -62,8 +59,10 @@ public class HomeFragment extends Fragment {
     };
 
     private MockRepository repo;
-    private int secondsLeft = 272; // mock 04:32 window, loops every 5:00
+    private int secondsLeft = 272;
     private ObjectAnimator dotPulse;
+    private boolean codeBusy;
+    private boolean checkInBusy;
 
     private View liveDot;
     private TextView timerText;
@@ -73,7 +72,6 @@ public class HomeFragment extends Fragment {
     private TextView codeSuccessText;
     private AppCompatButton claimBtn;
 
-    private View streakPill;
     private TextView streakText;
     private TextView checkInHelp;
     private LinearLayout streakRow;
@@ -97,7 +95,6 @@ public class HomeFragment extends Fragment {
         codeSuccessText = root.findViewById(R.id.code_success_text);
         claimBtn = root.findViewById(R.id.btn_claim);
 
-        streakPill = root.findViewById(R.id.streak_pill);
         streakText = root.findViewById(R.id.streak_text);
         checkInHelp = root.findViewById(R.id.checkin_help);
         streakRow = root.findViewById(R.id.streak_row);
@@ -107,15 +104,13 @@ public class HomeFragment extends Fragment {
         boostHelp = root.findViewById(R.id.boost_help);
 
         codeInput.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) { }
-
-            @Override
-            public void afterTextChanged(Editable s) {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+            @Override public void afterTextChanged(Editable s) {
                 if (codeInput.isActivated()) clearCodeError();
+                if (codeSuccess.getVisibility() == View.VISIBLE && s.length() > 0) {
+                    codeSuccess.setVisibility(View.GONE);
+                }
             }
         });
         codeInput.setOnEditorActionListener((v, actionId, event) -> {
@@ -129,19 +124,11 @@ public class HomeFragment extends Fragment {
         checkInBtn.setOnClickListener(v -> onCheckIn());
         boostBtn.setOnClickListener(v -> onBoost());
 
-        // Debug: long-press the streak pill to make today's rewards claimable again.
-        streakPill.setOnLongClickListener(v -> {
-            repo.resetDemoProgress();
-            Msg.show(v, R.string.demo_reset);
-            return true;
-        });
-
         root.findViewById(R.id.quick_quiz).setOnClickListener(v -> goToArena());
         root.findViewById(R.id.quick_giveaway).setOnClickListener(v -> goToArena());
 
         renderTimer();
         renderCheckIn();
-        renderCodeState();
         return root;
     }
 
@@ -150,7 +137,6 @@ public class HomeFragment extends Fragment {
         super.onStart();
         repo.addListener(repoListener);
         renderCheckIn();
-        renderCodeState();
 
         handler.removeCallbacks(tick);
         handler.postDelayed(tick, 1000);
@@ -174,49 +160,52 @@ public class HomeFragment extends Fragment {
         super.onStop();
     }
 
-    // ------------------------------------------------------------ secret code
+    // ------------------------------------------------------------ Secret code (live)
 
     private void renderTimer() {
-        timerText.setText(String.format(Locale.US, "%02d:%02d", secondsLeft / 60, secondsLeft % 60));
-    }
-
-    private void renderCodeState() {
-        boolean claimed = repo.hasClaimedSecretCode();
-        claimBtn.setEnabled(!claimed);
-        claimBtn.setText(claimed ? R.string.code_claimed : R.string.code_claim);
-        codeInput.setEnabled(!claimed);
-        codeSuccess.setVisibility(claimed ? View.VISIBLE : View.GONE);
-        if (claimed) {
-            codeSuccessText.setText(getString(R.string.code_success, MockRepository.SECRET_CODE_REWARD));
-            clearCodeError();
+        if (timerText != null) {
+            timerText.setText(String.format(Locale.US, "%02d:%02d", secondsLeft / 60, secondsLeft % 60));
         }
     }
 
     private void onClaimCode() {
+        if (codeBusy) return;
         String input = codeInput.getText().toString().trim();
         if (input.isEmpty()) {
-            showCodeError(R.string.code_error_empty);
+            showCodeError(getString(R.string.code_error_empty));
             return;
         }
         hideKeyboard();
-        switch (repo.redeemSecretCode(input)) {
-            case SUCCESS:
+        clearCodeError();
+        codeSuccess.setVisibility(View.GONE);
+        codeBusy = true;
+        claimBtn.setEnabled(false);
+
+        repo.redeemSecretCodeLive(input, new MockRepository.ActionCallback() {
+            @Override
+            public void onSuccess(int reward, int newBalance) {
+                if (!isAdded() || getView() == null) return;
+                codeBusy = false;
+                claimBtn.setEnabled(true);
                 codeInput.setText("");
-                clearCodeError();
-                renderCodeState();
+                codeSuccessText.setText(getString(R.string.code_success, reward));
+                codeSuccess.setVisibility(View.VISIBLE);
                 claimBtn.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
-                break;
-            case ALREADY_CLAIMED:
-                showCodeError(R.string.code_error_claimed);
-                break;
-            default:
-                showCodeError(R.string.code_error_invalid);
-        }
+            }
+
+            @Override
+            public void onError(String message) {
+                if (!isAdded() || getView() == null) return;
+                codeBusy = false;
+                claimBtn.setEnabled(true);
+                showCodeError(message);
+            }
+        });
     }
 
-    private void showCodeError(int messageRes) {
+    private void showCodeError(String message) {
         codeInput.setActivated(true);
-        codeError.setText(messageRes);
+        codeError.setText(message);
         codeError.setVisibility(View.VISIBLE);
         Anim.shake(codeInput);
     }
@@ -232,7 +221,7 @@ public class HomeFragment extends Fragment {
         if (imm != null) imm.hideSoftInputFromWindow(codeInput.getWindowToken(), 0);
     }
 
-    // ------------------------------------------------------------ check-in
+    // ------------------------------------------------------------ Daily check-in (live)
 
     private void renderCheckIn() {
         CheckInState s = repo.getCheckInState();
@@ -253,13 +242,13 @@ public class HomeFragment extends Fragment {
                 boostBtn.setText(R.string.boost_claimed);
                 boostHelp.setText(R.string.boost_help_used);
             } else {
-                boostBtn.setEnabled(true);
+                boostBtn.setEnabled(!checkInBusy);
                 boostBtn.setText(getString(R.string.boost_button, s.todayReward));
                 boostHelp.setText(getString(R.string.boost_help, s.todayReward * 2));
             }
         } else {
             checkInHelp.setText(R.string.checkin_help_open);
-            checkInBtn.setEnabled(true);
+            checkInBtn.setEnabled(!checkInBusy);
             checkInBtn.setText(getString(R.string.checkin_button, s.todayReward));
             boostRow.setVisibility(View.GONE);
         }
@@ -297,27 +286,58 @@ public class HomeFragment extends Fragment {
 
     private void onCheckIn() {
         CheckInState before = repo.getCheckInState();
-        if (before.claimedToday) return;
-        repo.checkIn();
-        renderCheckIn();
-        checkInBtn.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
-        Msg.show(requireView(), getString(R.string.checkin_done_msg, before.cycleDay, before.todayReward));
-    }
+        if (before.claimedToday || checkInBusy) return;
+        checkInBusy = true;
+        checkInBtn.setEnabled(false);
 
-    private void onBoost() {
-        CheckInState s = repo.getCheckInState();
-        if (!s.claimedToday || s.boostedToday) return;
-        final int bonus = s.todayReward;
-        MockAdDialog.show(requireActivity(), () -> {
-            if (!isAdded() || getView() == null) return;
-            if (repo.boostCheckIn()) {
+        repo.claimDailyCheckInLive(new MockRepository.ActionCallback() {
+            @Override
+            public void onSuccess(int reward, int newBalance) {
+                if (!isAdded() || getView() == null) return;
+                checkInBusy = false;
                 renderCheckIn();
-                Msg.show(requireView(), getString(R.string.boost_done_msg, bonus));
+                checkInBtn.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+                Msg.show(requireView(), getString(R.string.checkin_done_msg, before.cycleDay, reward));
+            }
+
+            @Override
+            public void onError(String message) {
+                if (!isAdded() || getView() == null) return;
+                checkInBusy = false;
+                renderCheckIn();
+                Msg.show(requireView(), message);
             }
         });
     }
 
-    // ------------------------------------------------------------ quick jump
+    private void onBoost() {
+        CheckInState s = repo.getCheckInState();
+        if (!s.claimedToday || s.boostedToday || checkInBusy) return;
+
+        MockAdDialog.show(requireActivity(), () -> {
+            if (!isAdded() || getView() == null) return;
+            checkInBusy = true;
+            boostBtn.setEnabled(false);
+
+            repo.claimCheckInBoostLive(new MockRepository.ActionCallback() {
+                @Override
+                public void onSuccess(int reward, int newBalance) {
+                    if (!isAdded() || getView() == null) return;
+                    checkInBusy = false;
+                    renderCheckIn();
+                    Msg.show(requireView(), getString(R.string.boost_done_msg, reward));
+                }
+
+                @Override
+                public void onError(String message) {
+                    if (!isAdded() || getView() == null) return;
+                    checkInBusy = false;
+                    renderCheckIn();
+                    Msg.show(requireView(), message);
+                }
+            });
+        });
+    }
 
     private void goToArena() {
         if (getActivity() instanceof MainActivity) {

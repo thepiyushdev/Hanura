@@ -1,11 +1,11 @@
 package com.hanura.live.data.model;
 
-/** One entry in the coin ledger (Step 5's Wallet history reads these). amount is signed. */
+/** One entry in the coin ledger. amount is signed (+credit, -debit). */
 public final class Transaction {
 
     public enum Type {
         CHECK_IN, BOOST, SECRET_CODE, TASK, REFERRAL, OFFER,
-        QUIZ, GIVEAWAY, WITHDRAWAL, BONUS, ADJUSTMENT
+        QUIZ, GIVEAWAY, WITHDRAWAL, BONUS, REFUND, ADJUSTMENT
     }
 
     private final String id;

@@ -20,14 +20,13 @@ import com.hanura.live.data.model.User;
 import com.hanura.live.data.remote.SupabaseClient;
 import com.hanura.live.ui.arena.ArenaFragment;
 import com.hanura.live.ui.common.ForceUpdateDialog;
-import com.hanura.live.ui.common.Msg;
 import com.hanura.live.ui.earn.EarnFragment;
 import com.hanura.live.ui.home.HomeFragment;
 import com.hanura.live.ui.login.LoginActivity;
 import com.hanura.live.ui.wallet.WalletFragment;
 import com.hanura.live.util.CoinCounter;
 
-/** App shell: top bar + 4-tab bottom nav + live Supabase profile & Force Update sync. */
+/** App shell: top bar + 4-tab bottom nav + full live Supabase sync. */
 public class MainActivity extends AppCompatActivity implements MockRepository.Listener {
 
     private static final String KEY_TAB = "tab";
@@ -74,7 +73,6 @@ public class MainActivity extends AppCompatActivity implements MockRepository.Li
 
         findViewById(R.id.coin_pill).setOnClickListener(v -> selectTab(TAB_WALLET));
 
-        // Debug: long-press the Hanura logo to preview the Force Update dialog.
         findViewById(R.id.logo_mark).setOnLongClickListener(v -> {
             showDebugUpdateDialog();
             return true;
@@ -129,35 +127,27 @@ public class MainActivity extends AppCompatActivity implements MockRepository.Li
         super.onDestroy();
     }
 
-    // ------------------------------------------------------------ Live Supabase sync
-
     private void syncWithSupabase() {
-        SupabaseClient.get().syncProfileAndConfig(new SupabaseClient.SyncCallback() {
+        repo.syncAllFromSupabase(new SupabaseClient.FullSyncCallback() {
             @Override
-            public void onSynced(User user, AppConfig config) {
+            public void onSynced(SupabaseClient.RemoteSnapshot snap) {
                 if (isFinishing() || isDestroyed()) return;
-                if (user != null) {
-                    repo.applyRemoteUser(user);
-                }
-                if (config != null && config.isUpdateAvailable(BuildConfig.VERSION_CODE)) {
-                    showUpdateDialog(config, config.forceUpdate, false);
+                if (snap.config != null && snap.config.isUpdateAvailable(BuildConfig.VERSION_CODE)) {
+                    showUpdateDialog(snap.config, snap.config.forceUpdate, false);
                 }
             }
 
             @Override
             public void onSessionExpired(String reason) {
-                if (isFinishing() || isDestroyed()) return;
-                repo.signOut();
+                // repo.signOut() already triggers onUserChanged(null)
             }
 
             @Override
             public void onNetworkError(String message) {
-                // Silent offline fallback: keep cached user visible.
+                // Silent fallback to cached values
             }
         });
     }
-
-    // ------------------------------------------------------------ MockRepository.Listener
 
     @Override
     public void onBalanceChanged(int coins) {
@@ -167,15 +157,12 @@ public class MainActivity extends AppCompatActivity implements MockRepository.Li
     @Override
     public void onUserChanged(User user) {
         if (user == null) {
-            SupabaseClient.get().clearSession();
             startActivity(new Intent(this, LoginActivity.class));
             finish();
         } else {
             updateTitle();
         }
     }
-
-    // ------------------------------------------------------------ navigation
 
     private void buildBottomNav() {
         LinearLayout bar = findViewById(R.id.bottom_nav);
@@ -227,23 +214,15 @@ public class MainActivity extends AppCompatActivity implements MockRepository.Li
     private void updateTitle() {
         if (topTitle == null) return;
         switch (currentTab) {
-            case 1:
-                topTitle.setText(R.string.title_earn);
-                break;
-            case 2:
-                topTitle.setText(R.string.title_arena);
-                break;
-            case 3:
-                topTitle.setText(R.string.title_wallet);
-                break;
+            case 1: topTitle.setText(R.string.title_earn); break;
+            case 2: topTitle.setText(R.string.title_arena); break;
+            case 3: topTitle.setText(R.string.title_wallet); break;
             default:
                 User user = repo.getUser();
                 String first = user == null ? "Gamer" : user.getFirstName();
                 topTitle.setText(getString(R.string.title_home_greeting, first));
         }
     }
-
-    // ------------------------------------------------------------ force update
 
     private void showDebugUpdateDialog() {
         AppConfig real = repo.getAppConfig();

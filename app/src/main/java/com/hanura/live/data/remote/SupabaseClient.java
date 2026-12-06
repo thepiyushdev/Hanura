@@ -8,7 +8,12 @@ import android.os.Looper;
 import android.provider.Settings;
 
 import com.hanura.live.data.model.AppConfig;
+import com.hanura.live.data.model.GiveawayInfo;
+import com.hanura.live.data.model.OfferProvider;
+import com.hanura.live.data.model.Task;
+import com.hanura.live.data.model.Transaction;
 import com.hanura.live.data.model.User;
+import com.hanura.live.data.model.Withdrawal;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -23,15 +28,21 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.TimeZone;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Lightweight pure-Java Supabase REST + Auth client (zero extra dependencies).
- * Handles Google OAuth deep-link callback, JWT auto-refresh, bind_device anti-fraud,
- * profile sync, and server-side RPC calls.
+ * Pure-Java Supabase REST + Auth + RPC client (zero external SDK dependencies).
  */
 public final class SupabaseClient {
 
@@ -46,6 +57,30 @@ public final class SupabaseClient {
         void onNetworkError(String message);
     }
 
+    public interface FullSyncCallback {
+        void onSynced(RemoteSnapshot snapshot);
+        void onSessionExpired(String reason);
+        void onNetworkError(String message);
+    }
+
+    /** Complete live snapshot fetched from Supabase in one background pass. */
+    public static final class RemoteSnapshot {
+        public User user;
+        public AppConfig config;
+        public int streakCount;
+        public String lastCheckInDate;
+        public String lastBoostDate;
+        public List<Task> tasks;
+        public Set<String> completedTaskIds;
+        public List<OfferProvider> providers;
+        public boolean quizCompletedToday;
+        public int quizScoreToday;
+        public int quizRewardToday;
+        public GiveawayInfo giveawayInfo;
+        public List<Withdrawal> withdrawals;
+        public List<Transaction> transactions;
+    }
+
     private static final String PREFS = "hanura_auth";
     private static final String K_ACCESS = "access_token";
     private static final String K_REFRESH = "refresh_token";
@@ -55,7 +90,7 @@ public final class SupabaseClient {
 
     private final Context appContext;
     private final SharedPreferences prefs;
-    private final ExecutorService executor = Executors.newFixedThreadPool(3);
+    private final ExecutorService executor = Executors.newFixedThreadPool(4);
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     public static synchronized void init(Context context) {
@@ -74,6 +109,28 @@ public final class SupabaseClient {
     private SupabaseClient(Context appContext) {
         this.appContext = appContext;
         this.prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    // ------------------------------------------------------------ IST & ISO helpers
+
+    /** Returns YYYY-MM-DD in Asia/Kolkata (matches PostgreSQL ist_today()). */
+    public static String istDate(int offsetDays) {
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        sdf.setTimeZone(TimeZone.getTimeZone("Asia/Kolkata"));
+        return sdf.format(new Date(System.currentTimeMillis() + offsetDays * 86400000L));
+    }
+
+    /** Parses PostgREST UTC ISO-8601 timestamptz safely on API 24+. */
+    public static long parseIsoTimestamp(String iso) {
+        if (iso == null || iso.length() < 19) return System.currentTimeMillis();
+        try {
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+            sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
+            Date d = sdf.parse(iso.substring(0, 19));
+            return d == null ? System.currentTimeMillis() : d.getTime();
+        } catch (Exception e) {
+            return System.currentTimeMillis();
+        }
     }
 
     // ------------------------------------------------------------ Session state
@@ -136,13 +193,11 @@ public final class SupabaseClient {
 
         executor.execute(() -> {
             try {
-                // 1. Fetch authenticated user ID from Supabase Auth
                 String userJson = rawRequest("GET", "/auth/v1/user", null, true, false);
                 JSONObject authUser = new JSONObject(userJson);
                 String uid = authUser.getString("id");
                 prefs.edit().putString(K_UID, uid).apply();
 
-                // 2. Bind Android device ID (1 device = 1 account anti-fraud)
                 String deviceId = Settings.Secure.getString(
                         appContext.getContentResolver(), Settings.Secure.ANDROID_ID);
                 if (deviceId == null || deviceId.trim().length() < 8) {
@@ -152,18 +207,18 @@ public final class SupabaseClient {
                 bindBody.put("p_device_id", deviceId);
                 rpcBlocking("bind_device", bindBody);
 
-                // 3. Fetch profile created by handle_new_user trigger (retry once if trigger just ran)
-                User profile = fetchProfileBlocking(uid);
-                if (profile == null) {
+                JSONObject profileObj = fetchProfileObjectBlocking(uid);
+                if (profileObj == null) {
                     Thread.sleep(600);
-                    profile = fetchProfileBlocking(uid);
+                    profileObj = fetchProfileObjectBlocking(uid);
                 }
-                if (profile == null) {
+                if (profileObj == null) {
                     clearSession();
                     postError(callback, "Profile setup failed. Run Step 6 SQL in Supabase first.");
                     return;
                 }
 
+                User profile = parseProfileUser(profileObj);
                 postSuccess(callback, profile);
             } catch (Exception e) {
                 clearSession();
@@ -172,14 +227,16 @@ public final class SupabaseClient {
         });
     }
 
-    // ------------------------------------------------------------ Live sync (profile + app_config)
+    // ------------------------------------------------------------ Full live sync
 
-    public void syncProfileAndConfig(final SyncCallback cb) {
+    public void syncFullState(final FullSyncCallback cb) {
         executor.execute(() -> {
             try {
-                AppConfig config = fetchAppConfigBlocking();
+                RemoteSnapshot snap = new RemoteSnapshot();
+                snap.config = fetchAppConfigBlocking();
+
                 if (!hasSession()) {
-                    mainHandler.post(() -> cb.onSynced(null, config));
+                    mainHandler.post(() -> cb.onSynced(snap));
                     return;
                 }
 
@@ -190,14 +247,30 @@ public final class SupabaseClient {
                     prefs.edit().putString(K_UID, uid).apply();
                 }
 
-                User profile = fetchProfileBlocking(uid);
-                if (profile == null) {
+                JSONObject profileObj = fetchProfileObjectBlocking(uid);
+                if (profileObj == null) {
                     clearSession();
                     mainHandler.post(() -> cb.onSessionExpired("Session expired. Please sign in again."));
                     return;
                 }
-                final User finalProfile = profile;
-                mainHandler.post(() -> cb.onSynced(finalProfile, config));
+
+                snap.user = parseProfileUser(profileObj);
+                snap.streakCount = profileObj.optInt("streak_count", 0);
+                snap.lastCheckInDate = nullableString(profileObj, "last_checkin_date");
+                snap.lastBoostDate = nullableString(profileObj, "last_boost_date");
+
+                String encUid = URLEncoder.encode(uid, "UTF-8");
+                String todayIst = istDate(0);
+
+                snap.tasks = fetchTasksBlocking();
+                snap.completedTaskIds = fetchTaskClaimsBlocking(encUid);
+                snap.providers = fetchProvidersBlocking();
+                fetchQuizTodayBlocking(encUid, todayIst, snap);
+                snap.giveawayInfo = fetchGiveawayTodayBlocking();
+                snap.withdrawals = fetchWithdrawalsBlocking(encUid);
+                snap.transactions = fetchTransactionsBlocking(encUid);
+
+                mainHandler.post(() -> cb.onSynced(snap));
             } catch (AuthExpiredException e) {
                 clearSession();
                 mainHandler.post(() -> cb.onSessionExpired(e.getMessage()));
@@ -207,7 +280,27 @@ public final class SupabaseClient {
         });
     }
 
-    // ------------------------------------------------------------ Public RPC & Select helpers (for Step 7B)
+    /** Kept for compatibility with Step 7A callers. */
+    public void syncProfileAndConfig(final SyncCallback cb) {
+        syncFullState(new FullSyncCallback() {
+            @Override
+            public void onSynced(RemoteSnapshot snapshot) {
+                cb.onSynced(snapshot.user, snapshot.config);
+            }
+
+            @Override
+            public void onSessionExpired(String reason) {
+                cb.onSessionExpired(reason);
+            }
+
+            @Override
+            public void onNetworkError(String message) {
+                cb.onNetworkError(message);
+            }
+        });
+    }
+
+    // ------------------------------------------------------------ Public RPC & Select helpers
 
     public void callRpc(final String fnName, final JSONObject body, final Callback<String> cb) {
         executor.execute(() -> {
@@ -231,26 +324,28 @@ public final class SupabaseClient {
         });
     }
 
-    // ------------------------------------------------------------ Blocking internals
+    // ------------------------------------------------------------ Blocking fetch helpers
 
     public String rpcBlocking(String fnName, JSONObject body) throws IOException {
         String payload = body == null ? "{}" : body.toString();
         return rawRequest("POST", "/rest/v1/rpc/" + fnName, payload, true, true);
     }
 
-    private User fetchProfileBlocking(String uid) throws IOException, JSONException {
+    private JSONObject fetchProfileObjectBlocking(String uid) throws IOException, JSONException {
         String q = "/rest/v1/profiles?id=eq." + URLEncoder.encode(uid, "UTF-8")
-                + "&select=id,name,email,referral_code,coins,streak_count,is_banned,ban_reason";
+                + "&select=id,name,email,referral_code,coins,streak_count,last_checkin_date,last_boost_date,is_banned,ban_reason";
         String raw = rawRequest("GET", q, null, true, true);
         JSONArray arr = new JSONArray(raw);
         if (arr.length() == 0) return null;
-
         JSONObject o = arr.getJSONObject(0);
         if (o.optBoolean("is_banned", false)) {
             String reason = o.optString("ban_reason", "Account suspended.");
             throw new AuthExpiredException(reason.isEmpty() ? "Account suspended." : reason);
         }
+        return o;
+    }
 
+    private static User parseProfileUser(JSONObject o) throws JSONException {
         int streakCount = o.optInt("streak_count", 0);
         int cycleDay = streakCount <= 0 ? 1 : (((streakCount - 1) % 7) + 1);
         return new User(
@@ -277,6 +372,158 @@ public final class SupabaseClient {
             }
         } catch (Exception ignored) { }
         return null;
+    }
+
+    private List<Task> fetchTasksBlocking() {
+        try {
+            String raw = rawRequest("GET",
+                    "/rest/v1/tasks?is_active=eq.true&order=sort_order.asc&select=id,title,description,reward_coins,url",
+                    null, true, true);
+            JSONArray arr = new JSONArray(raw);
+            List<Task> out = new ArrayList<>();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                out.add(new Task(
+                        o.getString("id"),
+                        o.getString("title"),
+                        o.optString("description", ""),
+                        o.optInt("reward_coins", 0),
+                        o.optString("url", "")));
+            }
+            return out;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private Set<String> fetchTaskClaimsBlocking(String encUid) {
+        try {
+            String raw = rawRequest("GET",
+                    "/rest/v1/task_claims?user_id=eq." + encUid + "&select=task_id",
+                    null, true, true);
+            JSONArray arr = new JSONArray(raw);
+            Set<String> out = new HashSet<>();
+            for (int i = 0; i < arr.length(); i++) {
+                out.add(arr.getJSONObject(i).getString("task_id"));
+            }
+            return out;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private List<OfferProvider> fetchProvidersBlocking() {
+        try {
+            String raw = rawRequest("GET",
+                    "/rest/v1/offer_providers?is_active=eq.true&order=sort_order.asc&select=id,name,description,reward_range,base_url",
+                    null, true, true);
+            JSONArray arr = new JSONArray(raw);
+            List<OfferProvider> out = new ArrayList<>();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                out.add(new OfferProvider(
+                        o.getString("id"),
+                        o.getString("name"),
+                        o.optString("description", ""),
+                        o.optString("reward_range", ""),
+                        o.optString("base_url", "")));
+            }
+            return out;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private void fetchQuizTodayBlocking(String encUid, String todayIst, RemoteSnapshot snap) {
+        try {
+            String raw = rawRequest("GET",
+                    "/rest/v1/quiz_attempts?user_id=eq." + encUid + "&quiz_date=eq." + todayIst
+                            + "&select=correct_count,reward_coins",
+                    null, true, true);
+            JSONArray arr = new JSONArray(raw);
+            if (arr.length() > 0) {
+                JSONObject o = arr.getJSONObject(0);
+                snap.quizCompletedToday = true;
+                snap.quizScoreToday = o.optInt("correct_count", 0);
+                snap.quizRewardToday = o.optInt("reward_coins", 0);
+            }
+        } catch (Exception ignored) { }
+    }
+
+    private GiveawayInfo fetchGiveawayTodayBlocking() {
+        try {
+            String raw = rpcBlocking("get_giveaway_today", new JSONObject());
+            JSONObject o = new JSONObject(raw);
+            return new GiveawayInfo(
+                    o.optInt("total_pool_tickets", 0),
+                    o.optInt("user_tickets", 0),
+                    o.optBoolean("free_ad_used", false));
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private List<Withdrawal> fetchWithdrawalsBlocking(String encUid) {
+        try {
+            String raw = rawRequest("GET",
+                    "/rest/v1/withdrawals?user_id=eq." + encUid
+                            + "&order=created_at.desc&limit=30&select=id,method,rupees,coins,destination,status,delivered_code,created_at",
+                    null, true, true);
+            JSONArray arr = new JSONArray(raw);
+            List<Withdrawal> out = new ArrayList<>();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                Withdrawal.Method method = "UPI".equalsIgnoreCase(o.optString("method"))
+                        ? Withdrawal.Method.UPI : Withdrawal.Method.PLAY_CODE;
+                Withdrawal.Status status;
+                try {
+                    status = Withdrawal.Status.valueOf(o.optString("status", "PENDING"));
+                } catch (IllegalArgumentException e) {
+                    status = Withdrawal.Status.PENDING;
+                }
+                out.add(new Withdrawal(
+                        o.getString("id"),
+                        method,
+                        o.optInt("rupees", 0),
+                        o.optInt("coins", 0),
+                        o.optString("destination", ""),
+                        status,
+                        nullableString(o, "delivered_code"),
+                        parseIsoTimestamp(o.optString("created_at", ""))));
+            }
+            return out;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private List<Transaction> fetchTransactionsBlocking(String encUid) {
+        try {
+            String raw = rawRequest("GET",
+                    "/rest/v1/transactions?user_id=eq." + encUid
+                            + "&order=created_at.desc&limit=50&select=id,type,title,amount,created_at",
+                    null, true, true);
+            JSONArray arr = new JSONArray(raw);
+            List<Transaction> out = new ArrayList<>();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                Transaction.Type type;
+                try {
+                    type = Transaction.Type.valueOf(o.optString("type", "ADJUSTMENT"));
+                } catch (IllegalArgumentException e) {
+                    type = Transaction.Type.ADJUSTMENT;
+                }
+                out.add(new Transaction(
+                        o.getString("id"),
+                        type,
+                        o.optString("title", "Coins"),
+                        o.optInt("amount", 0),
+                        parseIsoTimestamp(o.optString("created_at", ""))));
+            }
+            return out;
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     private String rawRequest(String method, String path, String jsonBody,
@@ -360,6 +607,12 @@ public final class SupabaseClient {
             if (conn != null) conn.disconnect();
         }
         return false;
+    }
+
+    private static String nullableString(JSONObject o, String key) {
+        if (o.isNull(key)) return "";
+        String v = o.optString(key, "");
+        return "null".equals(v) ? "" : v;
     }
 
     private static String readAll(InputStream is) throws IOException {

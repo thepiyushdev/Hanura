@@ -28,11 +28,27 @@ import com.hanura.live.ui.common.UiRows;
 import com.hanura.live.util.CoinFormat;
 import com.hanura.live.util.CustomTabs;
 
-/** Earning hub: offerwalls (Custom Tabs), special tasks, refer and earn. */
+import java.util.List;
+
+/** Earning hub wired to live Supabase offer_providers, tasks & claim_task RPC. */
 public class EarnFragment extends Fragment {
 
     private MockRepository repo;
+    private LinearLayout offersCard;
     private LinearLayout tasksCard;
+    private TextView referCodeText;
+    private TextView referStatsText;
+
+    private final MockRepository.Listener repoListener = new MockRepository.Listener() {
+        @Override
+        public void onProgressChanged() {
+            if (isAdded() && getView() != null) {
+                renderOffers();
+                renderTasks();
+                renderRefer();
+            }
+        }
+    };
 
     @Nullable
     @Override
@@ -41,19 +57,64 @@ public class EarnFragment extends Fragment {
         View root = inflater.inflate(R.layout.fragment_earn, container, false);
         repo = MockRepository.get();
 
-        buildOffers(inflater, root.<LinearLayout>findViewById(R.id.offers_card));
+        offersCard = root.findViewById(R.id.offers_card);
         tasksCard = root.findViewById(R.id.tasks_card);
-        buildTasks(inflater);
-        setupRefer(root);
+        referCodeText = root.findViewById(R.id.refer_code);
+        referStatsText = root.findViewById(R.id.refer_stats);
+
+        root.findViewById(R.id.btn_copy).setOnClickListener(v -> {
+            User user = repo.getUser();
+            String code = user == null ? "HANURA" : user.getReferralCode();
+            ClipboardManager cm = (ClipboardManager)
+                    requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText("Hanura referral code", code));
+                Msg.show(requireView(), R.string.refer_copied);
+            }
+        });
+
+        root.findViewById(R.id.btn_share).setOnClickListener(v -> {
+            User user = repo.getUser();
+            String code = user == null ? "HANURA" : user.getReferralCode();
+            String text = getString(R.string.refer_invite_text, code, repo.getAppConfig().downloadUrl);
+            Intent send = new Intent(Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, text);
+            startActivity(Intent.createChooser(send, getString(R.string.refer_share_title)));
+        });
+
+        renderOffers();
+        renderTasks();
+        renderRefer();
         return root;
     }
 
-    // ------------------------------------------------------------ offerwalls
+    @Override
+    public void onStart() {
+        super.onStart();
+        repo.addListener(repoListener);
+        renderOffers();
+        renderTasks();
+        renderRefer();
+    }
 
-    private void buildOffers(LayoutInflater inflater, LinearLayout card) {
-        for (OfferProvider p : repo.getOfferProviders()) {
-            UiRows.addDividerIfNeeded(card);
-            View row = inflater.inflate(R.layout.item_offer_row, card, false);
+    @Override
+    public void onStop() {
+        repo.removeListener(repoListener);
+        super.onStop();
+    }
+
+    private void renderOffers() {
+        offersCard.removeAllViews();
+        LayoutInflater inflater = LayoutInflater.from(requireContext());
+        List<OfferProvider> list = repo.getOfferProviders();
+        if (list.isEmpty()) {
+            addEmptyNote(offersCard, "Loading offers…");
+            return;
+        }
+        for (OfferProvider p : list) {
+            UiRows.addDividerIfNeeded(offersCard);
+            View row = inflater.inflate(R.layout.item_offer_row, offersCard, false);
 
             ((ImageView) row.findViewById(R.id.offer_icon)).setImageResource(offerIcon(p.getId()));
             ((TextView) row.findViewById(R.id.offer_name)).setText(p.getName());
@@ -61,12 +122,11 @@ public class EarnFragment extends Fragment {
             ((TextView) row.findViewById(R.id.offer_badge)).setText(p.getRewardRange());
 
             row.setOnClickListener(v -> {
-                // Custom Tab only, never a WebView. Appends ?uid=<mockUserId>.
                 if (!CustomTabs.open(requireContext(), repo.buildOfferUrl(p))) {
                     Msg.show(requireView(), R.string.no_browser);
                 }
             });
-            card.addView(row);
+            offersCard.addView(row);
         }
     }
 
@@ -79,18 +139,22 @@ public class EarnFragment extends Fragment {
         }
     }
 
-    // ------------------------------------------------------------ special tasks
-
-    private void buildTasks(LayoutInflater inflater) {
-        for (Task t : repo.getTasks()) {
+    private void renderTasks() {
+        tasksCard.removeAllViews();
+        LayoutInflater inflater = LayoutInflater.from(requireContext());
+        List<Task> list = repo.getTasks();
+        if (list.isEmpty()) {
+            addEmptyNote(tasksCard, "Loading tasks…");
+            return;
+        }
+        for (Task t : list) {
             UiRows.addDividerIfNeeded(tasksCard);
             View row = inflater.inflate(R.layout.item_task_row, tasksCard, false);
 
             ((ImageView) row.findViewById(R.id.task_icon)).setImageResource(taskIcon(t.getId()));
             ((TextView) row.findViewById(R.id.task_title)).setText(t.getTitle());
             ((TextView) row.findViewById(R.id.task_desc)).setText(t.getDescription());
-            ((TextView) row.findViewById(R.id.task_reward)).setText(
-                    getString(R.string.task_claim_ok, t.getReward()));
+            ((TextView) row.findViewById(R.id.task_reward)).setText("+" + t.getReward() + " coins");
 
             bindTaskRow(row, t);
             tasksCard.addView(row);
@@ -107,7 +171,6 @@ public class EarnFragment extends Fragment {
         }
     }
 
-    /** Start -> (opens link) -> Claim -> Done. */
     private void bindTaskRow(View row, Task task) {
         View start = row.findViewById(R.id.task_start);
         View claim = row.findViewById(R.id.task_claim);
@@ -117,6 +180,7 @@ public class EarnFragment extends Fragment {
         start.setVisibility(state == MockRepository.TaskState.NOT_STARTED ? View.VISIBLE : View.GONE);
         claim.setVisibility(state == MockRepository.TaskState.STARTED ? View.VISIBLE : View.GONE);
         done.setVisibility(state == MockRepository.TaskState.COMPLETED ? View.VISIBLE : View.GONE);
+        claim.setEnabled(true);
 
         start.setOnClickListener(v -> {
             if (CustomTabs.open(requireContext(), task.getUrl())) {
@@ -128,47 +192,42 @@ public class EarnFragment extends Fragment {
         });
 
         claim.setOnClickListener(v -> {
-            switch (repo.claimTask(task.getId())) {
-                case OK:
+            claim.setEnabled(false);
+            repo.claimTaskLive(task.getId(), new MockRepository.ActionCallback() {
+                @Override
+                public void onSuccess(int reward, int newBalance) {
+                    if (!isAdded() || getView() == null) return;
                     bindTaskRow(row, task);
-                    Msg.show(requireView(), getString(R.string.task_claim_ok, task.getReward()));
-                    break;
-                case TOO_EARLY:
-                    Msg.show(requireView(), R.string.task_too_early);
-                    break;
-                default:
-                    bindTaskRow(row, task);
-            }
+                    Msg.show(requireView(), getString(R.string.task_claim_ok, reward));
+                }
+
+                @Override
+                public void onError(String message) {
+                    if (!isAdded() || getView() == null) return;
+                    claim.setEnabled(true);
+                    Msg.show(requireView(), message);
+                }
+            });
         });
     }
 
-    // ------------------------------------------------------------ refer and earn
-
-    private void setupRefer(View root) {
+    private void renderRefer() {
         User user = repo.getUser();
-        final String code = user == null ? "HANURA" : user.getReferralCode();
-
-        ((TextView) root.findViewById(R.id.refer_code)).setText(code);
-
-        root.findViewById(R.id.btn_copy).setOnClickListener(v -> {
-            ClipboardManager cm = (ClipboardManager)
-                    requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
-            if (cm != null) {
-                cm.setPrimaryClip(ClipData.newPlainText("Hanura referral code", code));
-                Msg.show(requireView(), R.string.refer_copied);
-            }
-        });
-
-        root.findViewById(R.id.btn_share).setOnClickListener(v -> {
-            String text = getString(R.string.refer_invite_text, code, repo.getAppConfig().downloadUrl);
-            Intent send = new Intent(Intent.ACTION_SEND)
-                    .setType("text/plain")
-                    .putExtra(Intent.EXTRA_TEXT, text);
-            startActivity(Intent.createChooser(send, getString(R.string.refer_share_title)));
-        });
+        String code = user == null ? "HANURA" : user.getReferralCode();
+        referCodeText.setText(code);
 
         ReferralStats stats = repo.getReferralStats();
-        ((TextView) root.findViewById(R.id.refer_stats)).setText(
-                getString(R.string.refer_stats, stats.invited, CoinFormat.coins(stats.earnedCoins)));
+        referStatsText.setText(getString(R.string.refer_stats,
+                stats.invited, CoinFormat.coins(stats.earnedCoins)));
+    }
+
+    private void addEmptyNote(LinearLayout parent, String text) {
+        TextView tv = new TextView(requireContext());
+        tv.setText(text);
+        tv.setTextAppearance(R.style.TextAppearance_Hanura_Body_Secondary);
+        int pad = getResources().getDimensionPixelSize(R.dimen.space_md);
+        tv.setPadding(0, pad, 0, pad);
+        parent.addView(tv, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 }

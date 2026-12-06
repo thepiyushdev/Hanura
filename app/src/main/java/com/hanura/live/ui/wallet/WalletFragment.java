@@ -35,7 +35,7 @@ import com.hanura.live.util.TimeFormat;
 
 import java.util.List;
 
-/** Wallet tab: live balance, Google Play (Rs 10/30/50) & UPI (min Rs 100) withdraw, History. */
+/** Wallet tab wired to live Supabase submit_withdrawal RPC + real Withdrawals & Ledger. */
 public class WalletFragment extends Fragment {
 
     private static final int[] PLAY_RUPEES = {10, 30, 50};
@@ -90,13 +90,6 @@ public class WalletFragment extends Fragment {
 
         wdCoins = root.findViewById(R.id.wd_coins);
         wdInr = root.findViewById(R.id.wd_inr);
-
-        // Hidden demo helper: long-press "Available balance" label to add +5,000 coins for UPI testing.
-        root.findViewById(R.id.wd_balance_label).setOnLongClickListener(v -> {
-            repo.credit(Transaction.Type.BONUS, "Demo test coins", 5000);
-            Msg.show(v, R.string.wd_demo_coins);
-            return true;
-        });
 
         tabPlay = root.findViewById(R.id.tab_play);
         tabUpi = root.findViewById(R.id.tab_upi);
@@ -191,8 +184,6 @@ public class WalletFragment extends Fragment {
         super.onStop();
     }
 
-    // ------------------------------------------------------------ Balance + Withdraw UI
-
     private void refreshBalance(int coins) {
         wdCoins.setText(CoinFormat.coins(coins));
         wdInr.setText(getString(R.string.balance_equals, CoinFormat.inr(coins)));
@@ -266,7 +257,7 @@ public class WalletFragment extends Fragment {
             }
         } else {
             User u = repo.getUser();
-            destination = u == null ? "fan@example.com" : u.getEmail();
+            destination = u == null ? "Account" : u.getEmail();
         }
 
         showConfirmSheet(selectedMethod, rs, cost, destination);
@@ -292,27 +283,35 @@ public class WalletFragment extends Fragment {
         ((TextView) v.findViewById(R.id.sheet_after)).setText(
                 CoinFormat.coins(Math.max(0, repo.getCoins() - cost)) + " coins");
 
-        v.findViewById(R.id.btn_sheet_confirm).setOnClickListener(btn -> {
-            if (repo.submitWithdrawal(method, rs, cost, dest)) {
-                sheet.dismiss();
-                if (method == Withdrawal.Method.UPI) upiInput.setText("");
-                showWithdrawals = true;
-                renderHistoryTabs();
-                renderHistory();
-                btnWithdraw.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
-                Msg.show(requireView(), R.string.wd_submitted_msg);
-            } else {
-                sheet.dismiss();
-                Msg.show(requireView(), R.string.balance_not_enough);
-            }
+        final AppCompatButton confirmBtn = v.findViewById(R.id.btn_sheet_confirm);
+        confirmBtn.setOnClickListener(btn -> {
+            confirmBtn.setEnabled(false);
+            repo.submitWithdrawalLive(method, rs, dest, new MockRepository.ActionCallback() {
+                @Override
+                public void onSuccess(int rupees, int newBalance) {
+                    sheet.dismiss();
+                    if (!isAdded() || getView() == null) return;
+                    if (method == Withdrawal.Method.UPI) upiInput.setText("");
+                    showWithdrawals = true;
+                    renderHistoryTabs();
+                    renderHistory();
+                    btnWithdraw.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+                    Msg.show(requireView(), R.string.wd_submitted_msg);
+                }
+
+                @Override
+                public void onError(String message) {
+                    sheet.dismiss();
+                    if (!isAdded() || getView() == null) return;
+                    Msg.show(requireView(), message);
+                }
+            });
         });
         v.findViewById(R.id.btn_sheet_cancel).setOnClickListener(btn -> sheet.dismiss());
 
         sheet.setContentView(v);
         sheet.show();
     }
-
-    // ------------------------------------------------------------ History UI
 
     private void renderHistoryTabs() {
         histTabWd.setSelected(showWithdrawals);
@@ -339,12 +338,11 @@ public class WalletFragment extends Fragment {
                 ((TextView) row.findViewById(R.id.wd_row_title)).setText(
                         (isPlay ? "Google Play \u20B9" : "UPI \u20B9") + w.getRupees());
                 ((TextView) row.findViewById(R.id.wd_row_sub)).setText(
-                        w.getDestination() + " • " + TimeFormat.relative(w.getTimestamp()));
+                        w.getDestination() + " \u2022 " + TimeFormat.relative(w.getTimestamp()));
                 ((TextView) row.findViewById(R.id.wd_row_coins)).setText(
                         "-" + CoinFormat.coins(w.getCoins()));
 
-                TextView status = row.findViewById(R.id.wd_row_status);
-                applyStatusBadge(status, w.getStatus());
+                applyStatusBadge(row.findViewById(R.id.wd_row_status), w.getStatus());
 
                 View codeBox = row.findViewById(R.id.wd_code_box);
                 if (w.getStatus() == Withdrawal.Status.PAID
