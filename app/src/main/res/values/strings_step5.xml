@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Arena: Quiz -->
+    <string name="quiz_title">Daily gaming quiz</string>
+    <string name="quiz_badge">UP TO 50 COINS</string>
+    <string name="quiz_help">Pick your game and answer 5 quick questions. Earn 10 coins for each right answer.</string>
+    <string name="quiz_game_bgmi">BGMI</string>
+    <string name="quiz_game_ff">Free Fire</string>
+    <string name="quiz_game_hcr">Hill Climb</string>
+    <string name="quiz_rules">5 questions • 10 coins each • 2 lives</string>
+    <string name="quiz_start">Start daily quiz</string>
+    <string name="quiz_progress">Question %1$d of %2$d</string>
+    <string name="quiz_earned_live">+%1$d coins</string>
+    <string name="quiz_out_title">Out of lives</string>
+    <string name="quiz_out_sub">Watch a short optional ad for +1 extra life, or collect what you\'ve earned so far.</string>
+    <string name="quiz_extra_life">Get +1 extra life</string>
+    <string name="quiz_finish_now">Finish &amp; collect (+%1$d coins)</string>
+    <string name="quiz_done_title">Quiz complete!</string>
+    <string name="quiz_done_score">You got %1$d/%2$d right and earned +%3$d coins.</string>
+    <string name="quiz_done_zero">You got 0/%1$d right today. Better luck tomorrow!</string>
+    <string name="quiz_done_next">Come back tomorrow for a fresh set of questions.</string>
+    <string name="quiz_life_restored">+1 life restored. Keep going!</string>
+
+    <!-- Arena: Giveaway -->
+    <string name="gw_title">Daily giveaway</string>
+    <string name="gw_live">LIVE</string>
+    <string name="gw_help">Join today\'s draw for a chance to win a Google Play code. More tickets = better odds.</string>
+    <string name="gw_prize_label">Today\'s prize pool</string>
+    <string name="gw_prize_name">₹50 Google Play Redeem Code</string>
+    <string name="gw_prize_meta">5 winners picked daily • %1$s tickets in pool</string>
+    <string name="gw_your_tickets">Your tickets today: %1$d</string>
+    <string name="gw_enter_btn">Enter draw (50 coins)</string>
+    <string name="gw_free_btn">Get 1 free ticket</string>
+    <string name="gw_free_used">Free ticket claimed today</string>
+    <string name="gw_free_help">Watch a short optional ad for 1 free ticket per day.</string>
+    <string name="gw_entered_msg">Ticket added! You now have %1$d tickets in today\'s draw.</string>
+    <string name="gw_free_msg">Free ticket added! Good luck in tonight\'s draw.</string>
+    <string name="gw_not_enough">You need at least 50 coins to buy a giveaway ticket.</string>
+
+    <!-- Wallet: Balance + Withdraw -->
+    <string name="wd_balance_label">Available balance</string>
+    <string name="wd_rate_note">1,000 coins = ₹10 • Fixed rate</string>
+    <string name="wd_demo_coins">Demo: +5,000 coins added for testing</string>
+    <string name="wd_section_title">Withdraw rewards</string>
+    <string name="wd_section_help">Choose Google Play codes from ₹10 or UPI cash-out from ₹100.</string>
+    <string name="wd_tab_play">Google Play code</string>
+    <string name="wd_tab_upi">UPI cash</string>
+    <string name="wd_play_help">Verified within 24–48 hours. Your redeem code will appear in History below.</string>
+    <string name="wd_upi_help">Minimum UPI cash-out is ₹100 (10,000 coins). Verified within 24–48 hours.</string>
+    <string name="wd_upi_label">Your UPI ID</string>
+    <string name="wd_upi_hint">yourname@upi</string>
+    <string name="wd_upi_invalid">Enter a valid UPI ID (example: name@ybl)</string>
+    <string name="wd_cta_play">Redeem ₹%1$d Play code</string>
+    <string name="wd_cta_upi">Withdraw ₹%1$d to UPI</string>
+    <string name="wd_need_more">You need %1$s more coins for ₹%2$d.</string>
+    <string name="wd_coins_cost">%1$s coins</string>
+
+    <!-- Confirm Sheet -->
+    <string name="wd_sheet_title">Confirm withdrawal</string>
+    <string name="wd_sheet_reward">Reward</string>
+    <string name="wd_sheet_dest">Deliver to</string>
+    <string name="wd_sheet_cost">Coins deducted</string>
+    <string name="wd_sheet_after">Balance after</string>
+    <string name="wd_sheet_note">Payouts are checked manually to prevent fake accounts and sent within 24–48 hours.</string>
+    <string name="wd_sheet_confirm">Confirm request</string>
+    <string name="wd_sheet_cancel">Cancel</string>
+    <string name="wd_submitted_msg">Request submitted! Track status in Withdrawals below.</string>
+
+    <!-- History -->
+    <string name="hist_title">Activity &amp; history</string>
+    <string name="hist_tab_wd">Withdrawals</string>
+    <string name="hist_tab_tx">Coin activity</string>
+    <string name="hist_empty_wd">No withdrawal requests yet. Collect 1,000 coins for your first ₹10 code.</string>
+    <string name="hist_empty_tx">No coin activity yet. Check in or finish a task to start earning.</string>
+    <string name="hist_copy_code">Copy</string>
+    <string name="hist_code_copied">Redeem code copied</string>
+    <string name="hist_status_pending">PENDING</string>
+    <string name="hist_status_paid">PAID</string>
+    <string name="hist_status_rejected">REJECTED</string>
+
+    <!-- Account -->
+    <string name="acct_label">Signed in account</string>
+    <string name="acct_sign_out">Sign out</string>
+</resources>

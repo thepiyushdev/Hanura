@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="@dimen/space_xl">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:layout_width="@dimen/icon_tile"
+            android:layout_height="@dimen/icon_tile"
+            android:background="@drawable/bg_icon_tile_lime">
+
+            <ImageView
+                android:id="@+id/sheet_icon"
+                android:layout_width="@dimen/icon_row"
+                android:layout_height="@dimen/icon_row"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:tint="@color/lime" />
+        </FrameLayout>
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_md"
+            android:layout_weight="1"
+            android:text="@string/wd_sheet_title"
+            android:textAppearance="@style/TextAppearance.Hanura.Headline" />
+    </LinearLayout>
+
+    <LinearLayout
+        style="@style/Widget.Hanura.Card.Inset"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_lg"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/wd_sheet_reward"
+                android:textAppearance="@style/TextAppearance.Hanura.Caption" />
+
+            <TextView
+                android:id="@+id/sheet_reward"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.Hanura.Subtitle" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_sm"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/wd_sheet_dest"
+                android:textAppearance="@style/TextAppearance.Hanura.Caption" />
+
+            <TextView
+                android:id="@+id/sheet_dest"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.Hanura.Body" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_sm"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/wd_sheet_cost"
+                android:textAppearance="@style/TextAppearance.Hanura.Caption" />
+
+            <TextView
+                android:id="@+id/sheet_cost"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.Hanura.Coin" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_sm"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/wd_sheet_after"
+                android:textAppearance="@style/TextAppearance.Hanura.Caption" />
+
+            <TextView
+                android:id="@+id/sheet_after"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.Hanura.Numeric" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_md"
+        android:text="@string/wd_sheet_note"
+        android:textAppearance="@style/TextAppearance.Hanura.Caption" />
+
+    <androidx.appcompat.widget.AppCompatButton
+        android:id="@+id/btn_sheet_confirm"
+        style="@style/Widget.Hanura.Button.Primary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_lg"
+        android:text="@string/wd_sheet_confirm" />
+
+    <androidx.appcompat.widget.AppCompatButton
+        android:id="@+id/btn_sheet_cancel"
+        style="@style/Widget.Hanura.Button.Text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_xs"
+        android:text="@string/wd_sheet_cancel" />
+</LinearLayout>
