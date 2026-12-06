@@ -1,49 +1,241 @@
 package com.hanura.live;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
+import androidx.activity.OnBackPressedCallback;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
+import androidx.fragment.app.FragmentTransaction;
 
-/** Temporary design-system preview. Replaced by the real flow in Step 3. */
-public class MainActivity extends AppCompatActivity {
+import com.hanura.live.data.mock.MockRepository;
+import com.hanura.live.data.model.AppConfig;
+import com.hanura.live.data.model.User;
+import com.hanura.live.ui.arena.ArenaFragment;
+import com.hanura.live.ui.common.ForceUpdateDialog;
+import com.hanura.live.ui.earn.EarnFragment;
+import com.hanura.live.ui.home.HomeFragment;
+import com.hanura.live.ui.login.LoginActivity;
+import com.hanura.live.ui.wallet.WalletFragment;
+import com.hanura.live.util.CoinCounter;
 
-    private final int[] navIds = {R.id.nav_0, R.id.nav_1, R.id.nav_2, R.id.nav_3};
-    private final int[] indicatorIds = {R.id.ind_0, R.id.ind_1, R.id.ind_2, R.id.ind_3};
-    private final int[] chipIds = {R.id.chip_a, R.id.chip_b, R.id.chip_c};
+/** App shell: top bar + fragment container + custom 4-tab bottom navigation. */
+public class MainActivity extends AppCompatActivity implements MockRepository.Listener {
+
+    private static final String KEY_TAB = "tab";
+    private static final String KEY_DEBUG_DIALOG = "debug_update_dialog";
+
+    private static final int TAB_HOME = 0;
+    private static final int TAB_WALLET = 3;
+
+    private static final String[] TAGS = {"home", "earn", "arena", "wallet"};
+    private static final int[] ICONS = {
+            R.drawable.ic_nav_home, R.drawable.ic_nav_earn,
+            R.drawable.ic_nav_arena, R.drawable.ic_nav_wallet};
+    private static final int[] LABELS = {
+            R.string.nav_home, R.string.nav_earn, R.string.nav_arena, R.string.nav_wallet};
+
+    private final View[] navItems = new View[4];
+    private final View[] navIndicators = new View[4];
+
+    private MockRepository repo;
+    private boolean redirected;
+    private TextView topTitle;
+    private CoinCounter coinCounter;
+    private int currentTab = TAB_HOME;
+    private AlertDialog updateDialog;
+    private boolean debugDialogShowing;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        repo = MockRepository.get();
+        if (!repo.isSignedIn()) {
+            redirected = true;
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
+
         setContentView(R.layout.activity_main);
+        topTitle = findViewById(R.id.top_title);
+        coinCounter = new CoinCounter((TextView) findViewById(R.id.coin_text));
 
-        for (int i = 0; i < navIds.length; i++) {
-            final int index = i;
-            findViewById(navIds[i]).setOnClickListener(v -> selectNav(index));
-        }
-        selectNav(0);
+        buildBottomNav();
 
-        for (int i = 0; i < chipIds.length; i++) {
-            final int index = i;
-            findViewById(chipIds[i]).setOnClickListener(v -> selectChip(index));
-        }
-        selectChip(0);
+        // Tapping the coin pill jumps straight to the Wallet tab.
+        findViewById(R.id.coin_pill).setOnClickListener(v -> selectTab(TAB_WALLET));
 
-        // Error state preview (stroke turns error-red)
-        findViewById(R.id.preview_input_error).setActivated(true);
+        // Debug: long-press the Hanura logo to preview the Force Update dialog.
+        findViewById(R.id.logo_mark).setOnLongClickListener(v -> {
+            showDebugUpdateDialog();
+            return true;
+        });
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (currentTab != TAB_HOME) selectTab(TAB_HOME);
+                else finish();
+            }
+        });
+
+        int startTab = savedInstanceState != null
+                ? savedInstanceState.getInt(KEY_TAB, TAB_HOME) : TAB_HOME;
+        selectTab(startTab);
+
+        boolean restoreDebug = savedInstanceState != null
+                && savedInstanceState.getBoolean(KEY_DEBUG_DIALOG, false);
+        checkForUpdate(restoreDebug);
     }
 
-    private void selectNav(int index) {
-        for (int i = 0; i < navIds.length; i++) {
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (redirected) return;
+        repo.addListener(this);
+        coinCounter.setImmediate(repo.getCoins());
+        updateTitle();
+    }
+
+    @Override
+    protected void onStop() {
+        if (!redirected) repo.removeListener(this);
+        super.onStop();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(KEY_TAB, currentTab);
+        outState.putBoolean(KEY_DEBUG_DIALOG, debugDialogShowing);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (updateDialog != null) {
+            updateDialog.dismiss();
+            updateDialog = null;
+        }
+        super.onDestroy();
+    }
+
+    // ------------------------------------------------------------ MockRepository.Listener
+
+    @Override
+    public void onBalanceChanged(int coins) {
+        coinCounter.animateTo(coins);
+    }
+
+    @Override
+    public void onUserChanged(User user) {
+        if (user == null) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+        } else {
+            updateTitle();
+        }
+    }
+
+    // ------------------------------------------------------------ navigation
+
+    private void buildBottomNav() {
+        LinearLayout bar = findViewById(R.id.bottom_nav);
+        for (int i = 0; i < TAGS.length; i++) {
+            final int index = i;
+            View item = getLayoutInflater().inflate(R.layout.view_nav_item, bar, false);
+            ((ImageView) item.findViewById(R.id.nav_icon)).setImageResource(ICONS[i]);
+            ((TextView) item.findViewById(R.id.nav_label)).setText(LABELS[i]);
+            item.setContentDescription(getString(LABELS[i]));
+            item.setOnClickListener(v -> selectTab(index));
+            bar.addView(item);
+            navItems[i] = item;
+            navIndicators[i] = item.findViewById(R.id.nav_indicator);
+        }
+    }
+
+    /** Switches tabs with show/hide so each fragment keeps its state. */
+    public void selectTab(int index) {
+        FragmentManager fm = getSupportFragmentManager();
+        FragmentTransaction tx = fm.beginTransaction().setReorderingAllowed(true);
+        for (int i = 0; i < TAGS.length; i++) {
+            Fragment existing = fm.findFragmentByTag(TAGS[i]);
+            if (i == index) {
+                if (existing == null) tx.add(R.id.fragment_container, createFragment(i), TAGS[i]);
+                else tx.show(existing);
+            } else if (existing != null) {
+                tx.hide(existing);
+            }
+        }
+        tx.commitNow();
+
+        currentTab = index;
+        for (int i = 0; i < TAGS.length; i++) {
             boolean active = i == index;
-            findViewById(navIds[i]).setSelected(active);
-            findViewById(indicatorIds[i]).setVisibility(active ? View.VISIBLE : View.INVISIBLE);
+            navItems[i].setSelected(active);
+            navIndicators[i].setVisibility(active ? View.VISIBLE : View.INVISIBLE);
+        }
+        updateTitle();
+    }
+
+    private Fragment createFragment(int index) {
+        switch (index) {
+            case 1: return new EarnFragment();
+            case 2: return new ArenaFragment();
+            case 3: return new WalletFragment();
+            default: return new HomeFragment();
         }
     }
 
-    private void selectChip(int index) {
-        for (int i = 0; i < chipIds.length; i++) {
-            findViewById(chipIds[i]).setSelected(i == index);
+    private void updateTitle() {
+        if (topTitle == null) return;
+        switch (currentTab) {
+            case 1:
+                topTitle.setText(R.string.title_earn);
+                break;
+            case 2:
+                topTitle.setText(R.string.title_arena);
+                break;
+            case 3:
+                topTitle.setText(R.string.title_wallet);
+                break;
+            default:
+                User user = repo.getUser();
+                String first = user == null ? "Gamer" : user.getFirstName();
+                topTitle.setText(getString(R.string.title_home_greeting, first));
         }
+    }
+
+    // ------------------------------------------------------------ force update
+
+    private void checkForUpdate(boolean restoreDebug) {
+        AppConfig config = repo.getAppConfig();
+        if (config.isUpdateAvailable(BuildConfig.VERSION_CODE)) {
+            showUpdateDialog(config, config.forceUpdate, false);
+        } else if (restoreDebug) {
+            showDebugUpdateDialog();
+        }
+    }
+
+    private void showDebugUpdateDialog() {
+        AppConfig real = repo.getAppConfig();
+        AppConfig forced = new AppConfig(BuildConfig.VERSION_CODE + 1, true, real.downloadUrl);
+        showUpdateDialog(forced, true, true);
+    }
+
+    private void showUpdateDialog(AppConfig config, boolean mandatory, boolean debug) {
+        if (updateDialog != null) updateDialog.dismiss();
+        debugDialogShowing = debug;
+        updateDialog = ForceUpdateDialog.show(this, config, mandatory, d -> {
+            if (debug) debugDialogShowing = false;
+            updateDialog = null;
+        });
     }
 }

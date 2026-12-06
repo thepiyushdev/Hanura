@@ -90,6 +90,8 @@
     <!-- ===== Badges (TextView) ===== -->
     <style name="Widget.Hanura.Badge" parent="">
         <item name="android:textAppearance">@style/TextAppearance.Hanura.Badge</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:singleLine">true</item>
         <item name="android:gravity">center</item>
         <item name="android:paddingStart">6dp</item>
         <item name="android:paddingEnd">6dp</item>
