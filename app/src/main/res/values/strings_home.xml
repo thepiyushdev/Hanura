@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home: secret code -->
+    <string name="code_title">Live stream secret code</string>
+    <string name="code_help">Enter the 5-min code shared on Dheeru\'s live stream</string>
+    <string name="code_hint">Enter code</string>
+    <string name="code_claim">Claim code</string>
+    <string name="code_claimed">Claimed</string>
+    <string name="code_error_invalid">Invalid or expired code</string>
+    <string name="code_error_empty">Type the code first</string>
+    <string name="code_error_claimed">You\'ve already claimed this code</string>
+    <string name="code_success">+%1$d coins added. Nice one!</string>
+
+    <!-- Home: check-in -->
+    <string name="checkin_title">Daily check-in</string>
+    <string name="streak_pill">Day %1$d streak</string>
+    <string name="streak_day_short">Day %1$d</string>
+    <string name="checkin_help_open">Check in every day to grow your streak and earn more.</string>
+    <string name="checkin_help_done">Come back tomorrow for Day %1$d (+%2$d coins).</string>
+    <string name="checkin_button">Check in (+%1$d coins)</string>
+    <string name="checkin_done_button">Checked in today</string>
+    <string name="checkin_done_msg">Day %1$d done. +%2$d coins added.</string>
+    <string name="boost_button">Double today\'s reward (+%1$d coins)</string>
+    <string name="boost_claimed">2x boost claimed</string>
+    <string name="boost_help">Watch a short ad to double today\'s reward to +%1$d coins. Totally optional.</string>
+    <string name="boost_help_used">Boost used for today. See you tomorrow!</string>
+    <string name="boost_done_msg">+%1$d bonus coins added.</string>
+    <string name="demo_reset">Demo progress reset for testing</string>
+
+    <!-- Home: quick jump -->
+    <string name="quick_quiz_title">Daily quiz</string>
+    <string name="quick_quiz_sub">Win up to 50 coins</string>
+    <string name="quick_give_title">Daily giveaway</string>
+    <string name="quick_give_sub">Enter with 50 coins</string>
+
+    <!-- Mock rewarded ad -->
+    <string name="ad_title">Rewarded ad (demo)</string>
+    <string name="ad_message">A real short ad will play here. Your reward is added when it ends.</string>
+    <string name="ad_countdown">Reward in %1$ds</string>
+    <string name="ad_skip_hint">Tap outside to skip. No reward if you skip.</string>
+
+    <!-- Earn -->
+    <string name="offers_title">High-reward offers</string>
+    <string name="offers_help">Install apps, play games, or finish short surveys to earn big.</string>
+    <string name="offers_note">Opens in your browser. Coins are added after the partner confirms your offer.</string>
+    <string name="tasks_title">Special tasks</string>
+    <string name="tasks_help">Quick tasks from Hanura. Tap Start, finish it, then claim your coins.</string>
+    <string name="task_start">Start</string>
+    <string name="task_claim">Claim</string>
+    <string name="task_done">Done</string>
+    <string name="task_claim_ok">+%1$d coins added.</string>
+    <string name="task_too_early">Finish the task first, then tap Claim.</string>
+    <string name="refer_title">Refer and earn</string>
+    <string name="refer_help">Share your code. Your friends join, you earn.</string>
+    <string name="refer_copy">Copy</string>
+    <string name="refer_share">Share invite</string>
+    <string name="refer_copied">Referral code copied</string>
+    <string name="refer_rule">Earn +150 coins when your friend completes their first offerwall task.</string>
+    <string name="refer_stats">Invited: %1$d • Earned: %2$s coins</string>
+    <string name="refer_share_title">Invite friends</string>
+    <string name="refer_invite_text">Hanura app par free coins kamao aur Play Store codes ya UPI cash nikalo. Join with my code %1$s and we both win! Download: %2$s</string>
+    <string name="no_browser">No browser found to open this link.</string>
+</resources>

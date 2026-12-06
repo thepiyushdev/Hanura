@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingTop="12dp"
+    android:paddingBottom="12dp">
+
+    <FrameLayout
+        android:layout_width="@dimen/icon_tile"
+        android:layout_height="@dimen/icon_tile"
+        android:background="@drawable/bg_icon_tile">
+
+        <ImageView
+            android:id="@+id/task_icon"
+            android:layout_width="@dimen/icon_row"
+            android:layout_height="@dimen/icon_row"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:tint="@color/lime" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/space_md"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/task_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.Hanura.Subtitle" />
+
+        <TextView
+            android:id="@+id/task_desc"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textAppearance="@style/TextAppearance.Hanura.Caption" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_xs"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_coin" />
+
+            <TextView
+                android:id="@+id/task_reward"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:textAppearance="@style/TextAppearance.Hanura.Coin"
+                android:textSize="@dimen/text_chip" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/space_sm">
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/task_start"
+            style="@style/Widget.Hanura.Button.Secondary"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="76dp"
+            android:minHeight="@dimen/button_height_small"
+            android:text="@string/task_start" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/task_claim"
+            style="@style/Widget.Hanura.Button.Primary"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="76dp"
+            android:minHeight="@dimen/button_height_small"
+            android:text="@string/task_claim"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/task_done"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/space_sm"
+            android:paddingEnd="@dimen/space_sm"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_check"
+                android:tint="@color/lime" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:text="@string/task_done"
+                android:textAppearance="@style/TextAppearance.Hanura.Label"
+                android:textColor="@color/lime" />
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

@@ -11,12 +11,13 @@ import androidx.core.content.ContextCompat;
 
 import com.hanura.live.R;
 
-/** Opens links in Chrome Custom Tabs (never WebView). */
+/** Opens links in Chrome Custom Tabs (never WebView), dark toolbar #0B0E14. */
 public final class CustomTabs {
 
     private CustomTabs() { }
 
-    public static void open(Context context, String url) {
+    /** @return true if a browser handled the link, false if none is installed */
+    public static boolean open(Context context, String url) {
         Uri uri = Uri.parse(url);
         try {
             CustomTabColorSchemeParams colors = new CustomTabColorSchemeParams.Builder()
@@ -28,12 +29,14 @@ public final class CustomTabs {
                     .setShowTitle(true)
                     .build();
             intent.launchUrl(context, uri);
+            return true;
         } catch (ActivityNotFoundException e) {
             try {
                 context.startActivity(new Intent(Intent.ACTION_VIEW, uri)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return true;
             } catch (ActivityNotFoundException ignored) {
-                // No browser installed: nothing else to do.
+                return false;
             }
         }
     }

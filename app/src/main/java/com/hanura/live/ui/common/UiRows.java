@@ -20,6 +20,17 @@ public final class UiRows {
 
     private UiRows() { }
 
+    /** Adds a 1dp hairline before the next row if the card already has content. */
+    public static void addDividerIfNeeded(LinearLayout parent) {
+        if (parent.getChildCount() == 0) return;
+        Context ctx = parent.getContext();
+        View divider = new View(ctx);
+        divider.setBackgroundColor(ContextCompat.getColor(ctx, R.color.hairline));
+        int h = Math.max(1, Math.round(ctx.getResources().getDisplayMetrics().density));
+        parent.addView(divider, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, h));
+    }
+
     /**
      * @param tintRes icon tint color resource, or 0 to keep the icon's own colors (e.g. the coin)
      * @param tileBg  one of bg_icon_tile, bg_icon_tile_lime, bg_icon_tile_gold
@@ -27,14 +38,7 @@ public final class UiRows {
     public static View addRow(LinearLayout parent, @DrawableRes int icon, @ColorRes int tintRes,
                               @DrawableRes int tileBg, CharSequence title, CharSequence sub) {
         Context ctx = parent.getContext();
-
-        if (parent.getChildCount() > 0) {
-            View divider = new View(ctx);
-            divider.setBackgroundColor(ContextCompat.getColor(ctx, R.color.hairline));
-            int h = Math.max(1, Math.round(ctx.getResources().getDisplayMetrics().density));
-            parent.addView(divider, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, h));
-        }
+        addDividerIfNeeded(parent);
 
         View row = LayoutInflater.from(ctx).inflate(R.layout.item_row, parent, false);
         row.findViewById(R.id.row_tile).setBackgroundResource(tileBg);

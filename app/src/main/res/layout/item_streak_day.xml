@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="2dp"
+    android:layout_marginEnd="2dp"
+    android:layout_weight="1"
+    android:gravity="center_horizontal"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/sd_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.Hanura.Caption"
+        android:textSize="10sp" />
+
+    <FrameLayout
+        android:id="@+id/sd_tile"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/streak_tile_height"
+        android:layout_marginTop="@dimen/space_xs"
+        android:background="@drawable/bg_inset">
+
+        <TextView
+            android:id="@+id/sd_amount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:maxLines="1"
+            android:textAppearance="@style/TextAppearance.Hanura.Coin"
+            android:textSize="@dimen/text_chip" />
+
+        <ImageView
+            android:id="@+id/sd_check"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_check"
+            android:tint="@color/lime"
+            android:visibility="gone" />
+    </FrameLayout>
+</LinearLayout>

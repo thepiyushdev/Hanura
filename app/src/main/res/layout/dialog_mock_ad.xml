@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="@dimen/space_xl">
+
+    <FrameLayout
+        android:layout_width="@dimen/icon_tile_lg"
+        android:layout_height="@dimen/icon_tile_lg"
+        android:background="@drawable/bg_icon_tile_lime">
+
+        <ImageView
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_live"
+            android:tint="@color/lime" />
+    </FrameLayout>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_lg"
+        android:text="@string/ad_title"
+        android:textAppearance="@style/TextAppearance.Hanura.Headline" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_sm"
+        android:text="@string/ad_message"
+        android:textAppearance="@style/TextAppearance.Hanura.Body.Secondary" />
+
+    <ProgressBar
+        android:id="@+id/ad_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="6dp"
+        android:layout_marginTop="@dimen/space_xl"
+        android:max="100"
+        android:progress="0"
+        android:progressDrawable="@drawable/progress_timer" />
+
+    <TextView
+        android:id="@+id/ad_countdown"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_sm"
+        android:textAppearance="@style/TextAppearance.Hanura.Numeric" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_md"
+        android:text="@string/ad_skip_hint"
+        android:textAppearance="@style/TextAppearance.Hanura.Caption" />
+</LinearLayout>
