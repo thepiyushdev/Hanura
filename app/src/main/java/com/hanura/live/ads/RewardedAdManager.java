@@ -12,10 +12,6 @@ import com.unity3d.ads.IUnityAdsShowListener;
 import com.unity3d.ads.UnityAds;
 import com.unity3d.ads.UnityAdsShowOptions;
 
-/**
- * Manages Unity Rewarded Video ads with auto-preload and strict completion verification.
- * Rewards fire ONLY when UnityAdsShowCompletionState == COMPLETED.
- */
 public final class RewardedAdManager {
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -25,6 +21,7 @@ public final class RewardedAdManager {
     private static volatile boolean adReady = false;
     private static volatile boolean loading = false;
     private static volatile boolean showing = false;
+    private static volatile String lastError = "";
 
     private RewardedAdManager() { }
 
@@ -42,6 +39,7 @@ public final class RewardedAdManager {
                     public void onInitializationComplete() {
                         initializing = false;
                         initialized = true;
+                        lastError = "";
                         preload();
                     }
 
@@ -49,6 +47,7 @@ public final class RewardedAdManager {
                     public void onInitializationFailed(UnityAds.UnityAdsInitializationError error, String message) {
                         initializing = false;
                         initialized = false;
+                        lastError = "Init failed: " + error + " - " + message;
                     }
                 }
         );
@@ -62,13 +61,14 @@ public final class RewardedAdManager {
             public void onUnityAdsAdLoaded(String placementId) {
                 loading = false;
                 adReady = true;
+                lastError = "";
             }
 
             @Override
             public void onUnityAdsFailedToLoad(String placementId, UnityAds.UnityAdsLoadError error, String message) {
                 loading = false;
                 adReady = false;
-                // Retry once after 10s
+                lastError = "Load failed: " + error + " - " + message;
                 MAIN.postDelayed(RewardedAdManager::preload, 10000L);
             }
         });
@@ -80,13 +80,13 @@ public final class RewardedAdManager {
 
         if (!initialized) {
             init(activity);
-            toast(activity, "Ads are initializing… try again in a few seconds.");
+            toast(activity, lastError.isEmpty() ? "Ads initializing… try again in 3s." : lastError);
             return;
         }
 
         if (!adReady) {
             preload();
-            toast(activity, "Loading rewarded video… tap again in 3 seconds.");
+            toast(activity, lastError.isEmpty() ? "Loading ad… try again in 3s." : lastError);
             return;
         }
 
@@ -97,8 +97,9 @@ public final class RewardedAdManager {
             @Override
             public void onUnityAdsShowFailure(String placementId, UnityAds.UnityAdsShowError error, String message) {
                 showing = false;
+                lastError = "Show failed: " + error + " - " + message;
                 preload();
-                MAIN.post(() -> toast(activity, "Could not load ad right now. Try again shortly."));
+                MAIN.post(() -> toast(activity, lastError));
             }
 
             @Override
@@ -124,6 +125,6 @@ public final class RewardedAdManager {
     }
 
     private static void toast(Context ctx, String msg) {
-        Toast.makeText(ctx.getApplicationContext(), msg, Toast.LENGTH_SHORT).show();
+        Toast.makeText(ctx.getApplicationContext(), msg, Toast.LENGTH_LONG).show();
     }
 }
