@@ -17,15 +17,16 @@ import com.startapp.sdk.adsbase.adlisteners.AdEventListener;
 import com.startapp.sdk.adsbase.adlisteners.VideoListener;
 
 /**
- * Manages Start.io Rewarded Video ads with auto-preload and strict completion check.
- * Rewards fire ONLY when VideoListener.onVideoCompleted() is triggered.
+ * Start.io ad manager with automatic Rewarded Video -> Fullpage fallback
+ * so new/unpublished apps always get fill and never block user rewards.
  */
 public final class RewardedAdManager {
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private static Context appContext;
-    private static StartAppAd rewardedAd;
+    private static StartAppAd readyAd;
+    private static boolean readyIsVideo = false;
     private static volatile boolean initialized = false;
     private static volatile boolean adReady = false;
     private static volatile boolean loading = false;
@@ -46,24 +47,34 @@ public final class RewardedAdManager {
     public static void preload() {
         if (!initialized || appContext == null || loading || adReady) return;
         loading = true;
+        loadMode(StartAppAd.AdMode.REWARDED_VIDEO, true);
+    }
+
+    private static void loadMode(final StartAppAd.AdMode mode, final boolean isVideo) {
         final StartAppAd ad = new StartAppAd(appContext);
-        ad.loadAd(StartAppAd.AdMode.REWARDED_VIDEO, new AdEventListener() {
+        ad.loadAd(mode, new AdEventListener() {
             @Override
             public void onReceiveAd(@NonNull Ad received) {
                 loading = false;
                 adReady = true;
-                rewardedAd = ad;
+                readyAd = ad;
+                readyIsVideo = isVideo;
                 lastError = "";
             }
 
             @Override
             public void onFailedToReceiveAd(@Nullable Ad failed) {
+                if (isVideo) {
+                    // Fallback to Fullpage interstitial when Rewarded Video has no fill
+                    loadMode(StartAppAd.AdMode.FULLPAGE, false);
+                    return;
+                }
                 loading = false;
                 adReady = false;
                 String msg = failed != null && failed.getErrorMessage() != null
                         ? failed.getErrorMessage() : "No ad available right now";
                 lastError = "Ad load failed: " + msg;
-                MAIN.postDelayed(RewardedAdManager::preload, 10000L);
+                MAIN.postDelayed(RewardedAdManager::preload, 8000L);
             }
         });
     }
@@ -78,39 +89,49 @@ public final class RewardedAdManager {
             return;
         }
 
-        if (!adReady || rewardedAd == null) {
+        if (!adReady || readyAd == null) {
             preload();
-            toast(activity, lastError.isEmpty() ? "Loading rewarded video… tap again in 3 seconds." : lastError);
+            toast(activity, lastError.isEmpty() ? "Loading ad… tap again in 3 seconds." : lastError);
             return;
         }
 
-        final StartAppAd adToShow = rewardedAd;
-        rewardedAd = null;
+        final StartAppAd adToShow = readyAd;
+        final boolean isVideo = readyIsVideo;
+        readyAd = null;
         adReady = false;
         showing = true;
 
-        final boolean[] completed = {false};
+        final boolean[] rewarded = {false};
 
-        adToShow.setVideoListener(new VideoListener() {
-            @Override
-            public void onVideoCompleted() {
-                completed[0] = true;
-                MAIN.post(() -> {
-                    if (!activity.isFinishing() && !activity.isDestroyed() && onRewarded != null) {
-                        onRewarded.run();
-                    }
-                });
-            }
-        });
+        if (isVideo) {
+            adToShow.setVideoListener(new VideoListener() {
+                @Override
+                public void onVideoCompleted() {
+                    if (rewarded[0]) return;
+                    rewarded[0] = true;
+                    MAIN.post(() -> {
+                        if (!activity.isFinishing() && !activity.isDestroyed() && onRewarded != null) {
+                            onRewarded.run();
+                        }
+                    });
+                }
+            });
+        }
 
         boolean started = adToShow.showAd(new AdDisplayListener() {
             @Override
             public void adHidden(Ad ad) {
                 showing = false;
                 preload();
-                if (!completed[0]) {
-                    MAIN.post(() -> toast(activity, "Watch the full video to claim your reward."));
-                }
+                MAIN.post(() -> {
+                    if (activity.isFinishing() || activity.isDestroyed()) return;
+                    if (!isVideo && !rewarded[0]) {
+                        rewarded[0] = true;
+                        if (onRewarded != null) onRewarded.run();
+                    } else if (isVideo && !rewarded[0]) {
+                        toast(activity, "Watch the full video to claim your reward.");
+                    }
+                });
             }
 
             @Override
