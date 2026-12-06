@@ -15,35 +15,16 @@ import com.startapp.sdk.adsbase.StartAppSDK;
 import com.startapp.sdk.adsbase.adlisteners.AdDisplayListener;
 import com.startapp.sdk.adsbase.adlisteners.AdEventListener;
 import com.startapp.sdk.adsbase.adlisteners.VideoListener;
-import com.yandex.mobile.ads.common.InitializationListener;
-import com.yandex.mobile.ads.common.MobileAds;
-import com.yandex.mobile.ads.rewarded.RewardedAd;
-import com.yandex.mobile.ads.rewarded.RewardedAdEventListener;
-import com.yandex.mobile.ads.rewarded.RewardedAdLoadListener;
-import com.yandex.mobile.ads.rewarded.RewardedAdLoader;
-import com.yandex.mobile.ads.rewarded.Reward;
-import com.yandex.mobile.ads.common.AdRequestError;
-import com.yandex.mobile.ads.common.ImpressionData;
 
-/**
- * Waterfall Ad Manager: Tries Start.io first; if no fill, falls back to Yandex Rewarded Ad.
- */
 public final class RewardedAdManager {
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private static Context appContext;
-    
-    // Start.io state
-    private static StartAppAd startAppAd;
-    private static boolean startAppReady = false;
-
-    // Yandex state
-    private static RewardedAd yandexRewardedAd;
-    private static RewardedAdLoader yandexLoader;
-    private static boolean yandexReady = false;
-
+    private static StartAppAd readyAd;
+    private static boolean readyIsVideo = false;
     private static volatile boolean initialized = false;
+    private static volatile boolean adReady = false;
     private static volatile boolean loading = false;
     private static volatile boolean showing = false;
 
@@ -52,64 +33,38 @@ public final class RewardedAdManager {
     public static void init(Context context) {
         if (initialized || context == null) return;
         appContext = context.getApplicationContext();
-
-        // 1. Init Start.io
         StartAppSDK.init(appContext, AdConfig.STARTIO_APP_ID, false);
         StartAppAd.disableSplash();
-
-        // 2. Init Yandex Mobile Ads
-        MobileAds.initialize(appContext, () -> { });
-
-        yandexLoader = new RewardedAdLoader(appContext);
-        yandexLoader.setAdLoadListener(new RewardedAdLoadListener() {
-            @Override
-            public void onAdLoaded(@NonNull RewardedAd rewardedAd) {
-                yandexRewardedAd = rewardedAd;
-                yandexReady = true;
-                loading = false;
-            }
-
-            @Override
-            public void onAdFailedToLoad(@NonNull AdRequestError adRequestError) {
-                yandexReady = false;
-                loading = false;
-                MAIN.postDelayed(RewardedAdManager::preload, 10000L);
-            }
-        });
-
         initialized = true;
         preload();
     }
 
     public static void preload() {
-        if (!initialized || appContext == null || loading) return;
-        if (startAppReady || yandexReady) return;
-
+        if (!initialized || appContext == null || loading || adReady) return;
         loading = true;
+        loadMode(StartAppAd.AdMode.REWARDED_VIDEO, true);
+    }
 
-        // Try Start.io Rewarded Video first
+    private static void loadMode(final StartAppAd.AdMode mode, final boolean isVideo) {
         final StartAppAd ad = new StartAppAd(appContext);
-        ad.loadAd(StartAppAd.AdMode.REWARDED_VIDEO, new AdEventListener() {
+        ad.loadAd(mode, new AdEventListener() {
             @Override
             public void onReceiveAd(@NonNull Ad received) {
                 loading = false;
-                startAppReady = true;
-                startAppAd = ad;
+                adReady = true;
+                readyAd = ad;
+                readyIsVideo = isVideo;
             }
 
             @Override
             public void onFailedToReceiveAd(@Nullable Ad failed) {
-                // Fallback to Yandex if Start.io fails
-                try {
-                    com.yandex.mobile.ads.common.AdRequestConfiguration request = new com.yandex.mobile.ads.common.AdRequestConfiguration.Builder(AdConfig.YANDEX_REWARDED_UNIT_ID).build();
-                    if (yandexLoader != null) {
-                        yandexLoader.loadAd(request);
-                    } else {
-                        loading = false;
-                    }
-                } catch (Exception e) {
-                    loading = false;
+                if (isVideo) {
+                    loadMode(StartAppAd.AdMode.FULLPAGE, false);
+                    return;
                 }
+                loading = false;
+                adReady = false;
+                MAIN.postDelayed(RewardedAdManager::preload, 8000L);
             }
         });
     }
@@ -124,17 +79,25 @@ public final class RewardedAdManager {
             return;
         }
 
-        // Check Start.io Ready
-        if (startAppReady && startAppAd != null) {
-            final StartAppAd showAd = startAppAd;
-            startAppAd = null;
-            startAppReady = false;
-            showing = true;
+        if (!adReady || readyAd == null) {
+            preload();
+            toast(activity, "Loading ad… try again in 3 seconds.");
+            return;
+        }
 
-            final boolean[] rewarded = {false};
-            showAd.setVideoListener(new VideoListener() {
+        final StartAppAd adToShow = readyAd;
+        final boolean isVideo = readyIsVideo;
+        readyAd = null;
+        adReady = false;
+        showing = true;
+
+        final boolean[] rewarded = {false};
+
+        if (isVideo) {
+            adToShow.setVideoListener(new VideoListener() {
                 @Override
                 public void onVideoCompleted() {
+                    if (rewarded[0]) return;
                     rewarded[0] = true;
                     MAIN.post(() -> {
                         if (!activity.isFinishing() && !activity.isDestroyed() && onRewarded != null) {
@@ -143,81 +106,39 @@ public final class RewardedAdManager {
                     });
                 }
             });
+        }
 
-            boolean started = showAd.showAd(new AdDisplayListener() {
-                @Override
-                public void adHidden(Ad ad) {
-                    showing = false;
-                    preload();
-                    if (!rewarded[0]) {
-                        toast(activity, "Watch the full video to claim your reward.");
-                    }
-                }
-                @Override public void adDisplayed(Ad ad) { }
-                @Override public void adClicked(Ad ad) { }
-                @Override
-                public void adNotDisplayed(Ad ad) {
-                    showing = false;
-                    preload();
-                    toast(activity, "Ad not available. Try again shortly.");
-                }
-            });
-
-            if (!started) {
+        boolean started = adToShow.showAd(new AdDisplayListener() {
+            @Override
+            public void adHidden(Ad ad) {
                 showing = false;
                 preload();
-                toast(activity, "Try again in a few seconds.");
+                MAIN.post(() -> {
+                    if (activity.isFinishing() || activity.isDestroyed()) return;
+                    if (!isVideo && !rewarded[0]) {
+                        rewarded[0] = true;
+                        if (onRewarded != null) onRewarded.run();
+                    } else if (isVideo && !rewarded[0]) {
+                        toast(activity, "Watch the full video to claim your reward.");
+                    }
+                });
             }
-            return;
+
+            @Override public void adDisplayed(Ad ad) { }
+            @Override public void adClicked(Ad ad) { }
+            @Override
+            public void adNotDisplayed(Ad ad) {
+                showing = false;
+                preload();
+                toast(activity, "Could not display ad. Try again shortly.");
+            }
+        });
+
+        if (!started) {
+            showing = false;
+            preload();
+            toast(activity, "Ad not ready yet. Tap again in 3 seconds.");
         }
-
-        // Check Yandex Ready (Fallback)
-        if (yandexReady && yandexRewardedAd != null) {
-            final RewardedAd yAd = yandexRewardedAd;
-            yandexRewardedAd = null;
-            yandexReady = false;
-            showing = true;
-
-            final boolean[] rewarded = {false};
-            yAd.setRewardedAdEventListener(new RewardedAdEventListener() {
-                @Override
-                public void onAdShown() { }
-
-                @Override
-                public void onAdFailedToShow(@NonNull com.yandex.mobile.ads.common.AdError adError) {
-                    showing = false;
-                    preload();
-                }
-
-                @Override
-                public void onAdDismissed() {
-                    showing = false;
-                    preload();
-                }
-
-                @Override
-                public void onRewarded(@NonNull Reward reward) {
-                    rewarded[0] = true;
-                    MAIN.post(() -> {
-                        if (!activity.isFinishing() && !activity.isDestroyed() && onRewarded != null) {
-                            onRewarded.run();
-                        }
-                    });
-                }
-
-                @Override
-                public void onAdClicked() { }
-
-                @Override
-                public void onImpression(@Nullable ImpressionData impressionData) { }
-            });
-
-            yAd.show(activity);
-            return;
-        }
-
-        preload();
-        toast(activity, "Loading ad… try again in 3 seconds.");
     }
 
     private static void toast(Context ctx, String msg) {
