@@ -6,18 +6,27 @@ import android.os.Handler;
 import android.os.Looper;
 import android.widget.Toast;
 
-import com.unity3d.ads.IUnityAdsInitializationListener;
-import com.unity3d.ads.IUnityAdsLoadListener;
-import com.unity3d.ads.IUnityAdsShowListener;
-import com.unity3d.ads.UnityAds;
-import com.unity3d.ads.UnityAdsShowOptions;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
+import com.startapp.sdk.adsbase.Ad;
+import com.startapp.sdk.adsbase.StartAppAd;
+import com.startapp.sdk.adsbase.StartAppSDK;
+import com.startapp.sdk.adsbase.adlisteners.AdDisplayListener;
+import com.startapp.sdk.adsbase.adlisteners.AdEventListener;
+import com.startapp.sdk.adsbase.adlisteners.VideoListener;
+
+/**
+ * Manages Start.io Rewarded Video ads with auto-preload and strict completion check.
+ * Rewards fire ONLY when VideoListener.onVideoCompleted() is triggered.
+ */
 public final class RewardedAdManager {
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
+    private static Context appContext;
+    private static StartAppAd rewardedAd;
     private static volatile boolean initialized = false;
-    private static volatile boolean initializing = false;
     private static volatile boolean adReady = false;
     private static volatile boolean loading = false;
     private static volatile boolean showing = false;
@@ -26,49 +35,34 @@ public final class RewardedAdManager {
     private RewardedAdManager() { }
 
     public static void init(Context context) {
-        if (initialized || initializing) return;
-        if (AdConfig.UNITY_GAME_ID == null || AdConfig.UNITY_GAME_ID.trim().isEmpty()) return;
-
-        initializing = true;
-        UnityAds.initialize(
-                context.getApplicationContext(),
-                AdConfig.UNITY_GAME_ID,
-                AdConfig.TEST_MODE,
-                new IUnityAdsInitializationListener() {
-                    @Override
-                    public void onInitializationComplete() {
-                        initializing = false;
-                        initialized = true;
-                        lastError = "";
-                        preload();
-                    }
-
-                    @Override
-                    public void onInitializationFailed(UnityAds.UnityAdsInitializationError error, String message) {
-                        initializing = false;
-                        initialized = false;
-                        lastError = "Init failed: " + error + " - " + message;
-                    }
-                }
-        );
+        if (initialized || context == null) return;
+        appContext = context.getApplicationContext();
+        StartAppSDK.init(appContext, AdConfig.STARTIO_APP_ID, false);
+        StartAppAd.disableSplash();
+        initialized = true;
+        preload();
     }
 
     public static void preload() {
-        if (!initialized || loading || adReady) return;
+        if (!initialized || appContext == null || loading || adReady) return;
         loading = true;
-        UnityAds.load(AdConfig.REWARDED_PLACEMENT_ID, new IUnityAdsLoadListener() {
+        final StartAppAd ad = new StartAppAd(appContext);
+        ad.loadAd(StartAppAd.AdMode.REWARDED_VIDEO, new AdEventListener() {
             @Override
-            public void onUnityAdsAdLoaded(String placementId) {
+            public void onReceiveAd(@NonNull Ad received) {
                 loading = false;
                 adReady = true;
+                rewardedAd = ad;
                 lastError = "";
             }
 
             @Override
-            public void onUnityAdsFailedToLoad(String placementId, UnityAds.UnityAdsLoadError error, String message) {
+            public void onFailedToReceiveAd(@Nullable Ad failed) {
                 loading = false;
                 adReady = false;
-                lastError = "Load failed: " + error + " - " + message;
+                String msg = failed != null && failed.getErrorMessage() != null
+                        ? failed.getErrorMessage() : "No ad available right now";
+                lastError = "Ad load failed: " + msg;
                 MAIN.postDelayed(RewardedAdManager::preload, 10000L);
             }
         });
@@ -80,48 +74,64 @@ public final class RewardedAdManager {
 
         if (!initialized) {
             init(activity);
-            toast(activity, lastError.isEmpty() ? "Ads initializing… try again in 3s." : lastError);
+            toast(activity, "Ads initializing… try again in 3 seconds.");
             return;
         }
 
-        if (!adReady) {
+        if (!adReady || rewardedAd == null) {
             preload();
-            toast(activity, lastError.isEmpty() ? "Loading ad… try again in 3s." : lastError);
+            toast(activity, lastError.isEmpty() ? "Loading rewarded video… tap again in 3 seconds." : lastError);
             return;
         }
 
-        showing = true;
+        final StartAppAd adToShow = rewardedAd;
+        rewardedAd = null;
         adReady = false;
+        showing = true;
 
-        UnityAds.show(activity, AdConfig.REWARDED_PLACEMENT_ID, new UnityAdsShowOptions(), new IUnityAdsShowListener() {
-            @Override
-            public void onUnityAdsShowFailure(String placementId, UnityAds.UnityAdsShowError error, String message) {
-                showing = false;
-                lastError = "Show failed: " + error + " - " + message;
-                preload();
-                MAIN.post(() -> toast(activity, lastError));
-            }
+        final boolean[] completed = {false};
 
+        adToShow.setVideoListener(new VideoListener() {
             @Override
-            public void onUnityAdsShowStart(String placementId) { }
-
-            @Override
-            public void onUnityAdsShowClick(String placementId) { }
-
-            @Override
-            public void onUnityAdsShowComplete(String placementId, UnityAds.UnityAdsShowCompletionState state) {
-                showing = false;
-                preload();
+            public void onVideoCompleted() {
+                completed[0] = true;
                 MAIN.post(() -> {
-                    if (activity.isFinishing() || activity.isDestroyed()) return;
-                    if (state == UnityAds.UnityAdsShowCompletionState.COMPLETED) {
-                        if (onRewarded != null) onRewarded.run();
-                    } else {
-                        toast(activity, "Watch the full video to claim your reward.");
+                    if (!activity.isFinishing() && !activity.isDestroyed() && onRewarded != null) {
+                        onRewarded.run();
                     }
                 });
             }
         });
+
+        boolean started = adToShow.showAd(new AdDisplayListener() {
+            @Override
+            public void adHidden(Ad ad) {
+                showing = false;
+                preload();
+                if (!completed[0]) {
+                    MAIN.post(() -> toast(activity, "Watch the full video to claim your reward."));
+                }
+            }
+
+            @Override
+            public void adDisplayed(Ad ad) { }
+
+            @Override
+            public void adClicked(Ad ad) { }
+
+            @Override
+            public void adNotDisplayed(Ad ad) {
+                showing = false;
+                preload();
+                MAIN.post(() -> toast(activity, "Could not display ad. Try again shortly."));
+            }
+        });
+
+        if (!started) {
+            showing = false;
+            preload();
+            toast(activity, "Ad not ready yet. Tap again in 3 seconds.");
+        }
     }
 
     private static void toast(Context ctx, String msg) {
