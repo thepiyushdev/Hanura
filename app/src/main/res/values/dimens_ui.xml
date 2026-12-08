@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <dimen name="icon_tile">40dp</dimen>
-    <dimen name="icon_tile_lg">56dp</dimen>
-    <dimen name="icon_row">20dp</dimen>
-    <dimen name="button_height_lg">52dp</dimen>
-</resources>

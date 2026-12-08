@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hanura Arena</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://sad.adsgram.ai/js/sad.min.js"></script>
+  <style>
+    :root {
+      --bg: #080b12;
+      --surface: #111623;
+      --surface-2: #182032;
+      --border: rgba(255,255,255,0.08);
+      --lime: #b4f536;
+      --lime-glow: rgba(180,245,54,0.22);
+      --cyan: #38bdf8;
+      --gold: #fbbf24;
+      --danger: #fb7185;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top center, #142033 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 88px;
+    }
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 16px;
+      background: rgba(8,11,18,0.85);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; letter-spacing: 0.4px; font-size: 17px; }
+    .brand-dot {
+      width: 30px; height: 30px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--lime), #65a30d);
+      color: #080b12; display: grid; place-items: center; font-weight: 900; font-size: 16px;
+      box-shadow: 0 0 18px var(--lime-glow);
+    }
+    .stats-row { display: flex; gap: 8px; }
+    .pill {
+      display: flex; align-items: center; gap: 5px;
+      padding: 6px 11px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      font-size: 13px; font-weight: 700;
+    }
+    .pill.gem { color: var(--cyan); }
+    .pill.coin { color: var(--gold); }
+
+    .container { max-width: 480px; margin: 0 auto; padding: 16px; }
+    .card {
+      background: linear-gradient(180deg, rgba(24,32,50,0.9), rgba(15,20,33,0.95));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.28);
+    }
+    .card-accent { border-color: rgba(180,245,54,0.28); }
+    .section-title {
+      font-size: 13px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.8px; color: var(--muted); margin: 16px 2px 10px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+
+    .progress-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 8px; }
+    .progress-track { height: 10px; background: #0c101a; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .progress-fill {
+      height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, #0ea5e9, var(--cyan), var(--lime));
+      transition: width 0.35s cubic-bezier(.4,0,.2,1);
+    }
+
+    .quiz-label { text-align: center; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--lime); }
+    .quiz-q {
+      text-align: center; font-size: 38px; font-weight: 900; letter-spacing: 1px;
+      margin: 14px 0 22px; color: #fff;
+      text-shadow: 0 4px 20px rgba(56,189,248,0.2);
+    }
+    .opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+    .opt-btn {
+      background: #1a2336; color: #fff; border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 14px; padding: 17px 10px; font-size: 20px; font-weight: 800;
+      cursor: pointer; transition: transform .1s, background .15s, border-color .15s;
+    }
+    .opt-btn:active { transform: scale(0.96); background: #26334d; border-color: var(--lime); }
+
+    .btn {
+      width: 100%; border: none; border-radius: 13px; padding: 14px;
+      font-size: 15px; font-weight: 800; cursor: pointer;
+      transition: transform .1s, opacity .15s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-lime { background: var(--lime); color: #080b12; box-shadow: 0 6px 20px var(--lime-glow); }
+    .btn-cyan { background: var(--cyan); color: #080b12; }
+    .btn-dark { background: #202a40; color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: rgba(251,113,133,0.16); color: var(--danger); border: 1px solid rgba(251,113,133,0.35); }
+    .btn-sm { padding: 10px 12px; font-size: 13px; border-radius: 10px; }
+
+    .badge {
+      display: inline-block; font-size: 11px; font-weight: 800;
+      padding: 4px 9px; border-radius: 8px; letter-spacing: 0.4px;
+      text-transform: uppercase; margin-bottom: 8px;
+    }
+    .b-lime { background: rgba(180,245,54,0.15); color: var(--lime); }
+    .b-cyan { background: rgba(56,189,248,0.15); color: var(--cyan); }
+    .b-gold { background: rgba(251,191,36,0.15); color: var(--gold); }
+    .b-muted { background: rgba(148,163,184,0.15); color: var(--muted); }
+    .b-red { background: rgba(251,113,133,0.15); color: var(--danger); }
+
+    .task-title { font-size: 16px; font-weight: 800; margin-bottom: 4px; }
+    .task-rules { font-size: 13px; color: var(--muted); line-height: 1.5; margin-bottom: 13px; }
+    .reward-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .chip { font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 7px; background: #0d121d; border: 1px solid var(--border); color: var(--gold); }
+
+    .wallet-hero {
+      background: linear-gradient(135deg, #1b2814 0%, #111927 65%);
+      border: 1px solid rgba(180,245,54,0.3);
+      text-align: center; padding: 22px 16px;
+    }
+    .wallet-bal { font-size: 40px; font-weight: 900; color: var(--gold); margin: 6px 0; }
+    .tier-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .tier {
+      background: #101624; border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px 6px; text-align: center; cursor: pointer;
+    }
+    .tier.selected { border-color: var(--lime); background: rgba(180,245,54,0.1); }
+    .tier-rs { font-size: 18px; font-weight: 900; color: #fff; }
+    .tier-c { font-size: 11px; color: var(--gold); font-weight: 700; margin-top: 2px; }
+
+    .input, .select, .textarea {
+      width: 100%; background: #0c101a; color: #fff;
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px 13px; font-size: 14px; margin-bottom: 10px; outline: none;
+    }
+    .input:focus, .textarea:focus { border-color: var(--lime); }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+
+    .proof-img { width: 100%; max-height: 240px; object-fit: contain; border-radius: 12px; background: #070a10; margin: 10px 0; border: 1px solid var(--border); }
+
+    .nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 25;
+      display: flex; background: rgba(12,16,26,0.95); backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border); padding: 6px 8px 10px;
+    }
+    .nav-btn {
+      flex: 1; background: transparent; border: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      font-size: 11px; font-weight: 700; padding: 6px 4px; cursor: pointer;
+    }
+    .nav-btn svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 2; }
+    .nav-btn.active { color: var(--lime); }
+
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 40;
+      background: rgba(5,8,14,0.82); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal {
+      width: 100%; max-width: 340px; text-align: center;
+      background: #141b2b; border: 1px solid rgba(180,245,54,0.35);
+      border-radius: 22px; padding: 24px 20px;
+      animation: pop .2s ease-out;
+    }
+    @keyframes pop { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    #toast {
+      position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%);
+      background: #1e293b; color: #fff; border: 1px solid rgba(255,255,255,0.12);
+      padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 600;
+      display: none; z-index: 50; max-width: 90%; text-align: center;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.45);
+    }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .stat-box { background: #101624; border: 1px solid var(--border); border-radius: 14px; padding: 13px; }
+    .stat-v { font-size: 22px; font-weight: 900; color: var(--lime); }
+    .stat-k { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-dot">H</div>
+      <span>HANURA</span>
+    </div>
+    <div class="stats-row">
+      <div class="pill gem">◆ <span id="hGems">0</span>/<span id="hTarget">10</span></div>
+      <div class="pill coin">● <span id="hCoins">0</span></div>
+    </div>
+  </div>
+
+  <!-- QUIZ TAB -->
+  <div class="container" id="viewQuiz">
+    <div class="card">
+      <div class="progress-head">
+        <span style="font-weight:700;">Task Unlock Meter</span>
+        <span style="color:var(--cyan);font-weight:800;" id="meterPct">0%</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="meterBar" style="width:0%"></div></div>
+      <div style="font-size:12px;color:var(--muted);margin-top:9px;" id="meterHint">Solve quizzes to collect gems and unlock high-paying tasks.</div>
+    </div>
+
+    <div class="card card-accent">
+      <div class="quiz-label">Quick Brain Quiz</div>
+      <div class="quiz-q" id="quizQ">...</div>
+      <div class="opt-grid" id="quizOpts"></div>
+    </div>
+  </div>
+
+  <!-- TASKS TAB -->
+  <div class="container" id="viewTasks" style="display:none;">
+    <div class="section-title"><span>Pending & Active Tasks</span></div>
+    <div id="myTasksList"></div>
+
+    <div class="section-title"><span>Unlock New Tasks</span></div>
+    <div id="availTasksList"></div>
+  </div>
+
+  <!-- WALLET TAB -->
+  <div class="container" id="viewWallet" style="display:none;">
+    <div class="card wallet-hero">
+      <div style="font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:700;">Available Balance</div>
+      <div class="wallet-bal"><span id="wCoins">0</span> Coins</div>
+      <div style="font-size:12px;color:var(--muted);">1,000 Coins = Rs.10 Reward</div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:800;margin-bottom:10px;">Redeem Coins</div>
+      <div class="tier-grid" id="tierGrid">
+        <div class="tier selected" onclick="selectTier(10, this)"><div class="tier-rs">Rs.10</div><div class="tier-c">1,000 Coins</div></div>
+        <div class="tier" onclick="selectTier(25, this)"><div class="tier-rs">Rs.25</div><div class="tier-c">2,500 Coins</div></div>
+        <div class="tier" onclick="selectTier(50, this)"><div class="tier-rs">Rs.50</div><div class="tier-c">5,000 Coins</div></div>
+      </div>
+      <select class="select" id="wdMethod">
+        <option value="Google Play Redeem Code">Google Play Redeem Code</option>
+        <option value="UPI Transfer">UPI Transfer</option>
+      </select>
+      <input class="input" id="wdDetails" placeholder="Enter UPI ID or Email for Redeem Code" />
+      <button class="btn btn-lime" id="wdBtn" onclick="submitWithdraw()">Request Redeem</button>
+    </div>
+
+    <div class="section-title"><span>Recent Payouts</span></div>
+    <div id="wdHistory"></div>
+  </div>
+
+  <!-- ADMIN TAB (Only for Admin ID) -->
+  <div class="container" id="viewAdmin" style="display:none;">
+    <div class="stat-grid" id="adminStats"></div>
+
+    <div class="card">
+      <div style="font-weight:800;margin-bottom:10px;">Add New Task</div>
+      <input class="input" id="tTitle" placeholder="Task Title (e.g. Crypto Miner Bot)" />
+      <input class="input" id="tLink" placeholder="Link (https://t.me/... or https://...)" />
+      <textarea class="textarea" id="tRules" rows="2" placeholder="Rules (e.g. Open bot, use 2 min, submit screenshot)"></textarea>
+      <div class="row-2">
+        <input class="input" id="tS1" type="number" value="50" placeholder="Step 1 Coins" />
+        <input class="input" id="tS2" type="number" value="100" placeholder="Step 2 Coins" />
+      </div>
+      <button class="btn btn-lime btn-sm" onclick="adminAddTask()">Publish Task</button>
+    </div>
+
+    <div class="section-title"><span>Pending Screenshot Proofs</span></div>
+    <div id="adminProofs"></div>
+
+    <div class="section-title"><span>Pending Withdrawals</span></div>
+    <div id="adminWithdrawals"></div>
+
+    <div class="section-title"><span>Manage Tasks</span></div>
+    <div id="adminTasks"></div>
+
+    <div class="card">
+      <div style="font-weight:800;margin-bottom:6px;">AdsGram Settings (For Later)</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Khali rakhne par smooth test mode chalta hai. Real ads ke liye Block ID daal kar Save karo.</div>
+      <input class="input" id="aBlockId" placeholder="AdsGram Rewarded Block ID (optional)" />
+      <button class="btn btn-cyan btn-sm" onclick="adminSaveBlock()">Save Block ID</button>
+    </div>
+  </div>
+
+  <!-- CLAIM GEM MODAL -->
+  <div class="modal-bg" id="claimModal">
+    <div class="modal">
+      <div style="font-size:40px;margin-bottom:6px;">◆</div>
+      <h2 style="margin:0 0 6px;color:var(--lime);">Correct Answer!</h2>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 18px;" id="claimSub">Tap below to claim +1 Gem into your meter.</p>
+      <button class="btn btn-lime" id="claimGemBtn" onclick="claimGem()">Claim +1 Gem</button>
+    </div>
+  </div>
+
+  <input type="file" id="proofPicker" accept="image/*" style="display:none;" />
+  <div id="toast"></div>
+
+  <div class="nav">
+    <button class="nav-btn active" id="navQuiz" onclick="goTab('quiz')">
+      <svg viewBox="0 0 24 24"><path d="M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/></svg>
+      <span>Quiz</span>
+    </button>
+    <button class="nav-btn" id="navTasks" onclick="goTab('tasks')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 10h8M8 14h5"/></svg>
+      <span>Tasks</span>
+    </button>
+    <button class="nav-btn" id="navWallet" onclick="goTab('wallet')">
+      <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/><circle cx="16" cy="12" r="1.5"/></svg>
+      <span>Wallet</span>
+    </button>
+    <button class="nav-btn" id="navAdmin" style="display:none;" onclick="goTab('admin')">
+      <svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 9.5-8 10-4.5-.5-8-5-8-10V6l8-4z"/></svg>
+      <span>Admin</span>
+    </button>
+  </div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready(); tg.expand();
+tg.setHeaderColor('#080b12');
+tg.setBackgroundColor('#080b12');
+
+const INIT_DATA = tg.initData || '';
+let STATE = null;
+let selectedTier = 10;
+let uploadContext = null;
+
+function haptic(type = 'light') {
+  try { tg.HapticFeedback.impactOccurred(type); } catch {}
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.style.display = 'block';
+  clearTimeout(window._t);
+  window._t = setTimeout(() => el.style.display = 'none', 2800);
+}
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function fmtTime(ms) {
+  const sec = Math.ceil(ms / 1000);
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  return h > 0 ? `${h}h ${m}m ${s}s` : `${m}m ${s}s`;
+}
+
+async function callApi(action, payload = {}) {
+  const r = await fetch('/api/app', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-tg-init-data': INIT_DATA },
+    body: JSON.stringify({ action, ...payload })
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || 'Request failed');
+  return d;
+}
+
+function openExternal(url) {
+  if (url.startsWith('https://t.me/')) tg.openTelegramLink(url);
+  else tg.openLink(url);
+}
+
+function goTab(tab) {
+  haptic('light');
+  ['quiz', 'tasks', 'wallet', 'admin'].forEach(t => {
+    const view = document.getElementById('view' + t.charAt(0).toUpperCase() + t.slice(1));
+    const btn = document.getElementById('nav' + t.charAt(0).toUpperCase() + t.slice(1));
+    if (view) view.style.display = t === tab ? 'block' : 'none';
+    if (btn) btn.classList.toggle('active', t === tab);
+  });
+  if (tab === 'admin') loadAdmin();
+  else loadState();
+}
+
+async function loadState() {
+  try {
+    STATE = await callApi('state');
+    STATE._at = Date.now();
+    renderAll();
+  } catch (e) { toast(e.message); }
+}
+
+function renderAll() {
+  if (!STATE) return;
+  const u = STATE.user;
+  document.getElementById('hGems').textContent = u.gems;
+  document.getElementById('hTarget').textContent = u.gems_target;
+  document.getElementById('hCoins').textContent = u.coins;
+  document.getElementById('wCoins').textContent = u.coins;
+  if (u.isAdmin) document.getElementById('navAdmin').style.display = 'flex';
+
+  const pct = Math.min(100, Math.round((u.gems / u.gems_target) * 100));
+  document.getElementById('meterPct').textContent = pct + '%';
+  document.getElementById('meterBar').style.width = pct + '%';
+  document.getElementById('meterHint').textContent = u.gems >= u.gems_target
+    ? 'Target complete! Open Tasks tab to unlock a reward task.'
+    : `Collect ${u.gems_target - u.gems} more gems to unlock your next task.`;
+
+  document.getElementById('quizQ').textContent = STATE.quiz.q;
+  const opts = document.getElementById('quizOpts');
+  opts.innerHTML = '';
+  STATE.quiz.options.forEach(o => {
+    const b = document.createElement('button');
+    b.className = 'opt-btn';
+    b.textContent = o;
+    b.onclick = () => answerQuiz(o);
+    opts.appendChild(b);
+  });
+
+  document.getElementById('claimSub').textContent = STATE.blockId
+    ? 'Watch a quick rewarded ad to claim +1 Gem.'
+    : 'Tap below to claim +1 Gem into your meter.';
+  document.getElementById('claimModal').style.display = STATE.quiz.solved ? 'flex' : 'none';
+
+  renderTasks();
+  renderWallet();
+}
+
+function renderTasks() {
+  if (!STATE) return;
+  const elapsed = Date.now() - STATE._at;
+  const myEl = document.getElementById('myTasksList');
+  const avEl = document.getElementById('availTasksList');
+
+  if (!STATE.myTasks.length) {
+    myEl.innerHTML = '<div class="card" style="color:var(--muted);font-size:13px;text-align:center;">No active tasks yet. Collect gems and unlock one below.</div>';
+  } else {
+    myEl.innerHTML = STATE.myTasks.map(ut => {
+      let badge = '<span class="badge b-cyan">Active</span>';
+      let btn = '';
+      if (ut.status === 'unlocked') {
+        badge = '<span class="badge b-lime">Unlocked</span>';
+        btn = `<button class="btn btn-lime" onclick="startStep1('${ut.id}','${esc(ut.link)}')">Open & Use 2 Min (+${ut.step1_coins} Coins)</button>`;
+      } else if (ut.status === 'step1_running') {
+        const left = Math.max(0, ut.step1Left - elapsed);
+        badge = '<span class="badge b-cyan">Timer Running</span>';
+        btn = left > 0
+          ? `<button class="btn btn-dark" disabled>Use App/Bot • ${fmtTime(left)}</button>`
+          : `<button class="btn btn-lime" onclick="claimStep1('${ut.id}')">Claim +${ut.step1_coins} Coins</button>`;
+      } else if (ut.status === 'pending_ss1') {
+        badge = '<span class="badge b-gold">Pending Proof</span>';
+        btn = `<button class="btn btn-cyan" onclick="pickProof('${ut.id}',1)">Upload Screenshot (+${ut.step1_coins} Coins)</button>`;
+      } else if (ut.status === 'review_ss1') {
+        badge = '<span class="badge b-muted">Under Review</span>';
+        btn = `<button class="btn btn-dark" disabled>Waiting for Admin Approval...</button>`;
+      } else if (ut.status === 'cooldown_3h') {
+        const left = Math.max(0, ut.cooldownLeft - elapsed);
+        badge = '<span class="badge b-gold">3h Bonus Locked</span>';
+        btn = left > 0
+          ? `<button class="btn btn-dark" disabled>Unlocks in ${fmtTime(left)}</button>`
+          : `<button class="btn btn-lime" onclick="startStep2('${ut.id}','${esc(ut.link)}')">Start 5-Min Bonus (+${ut.step2_coins} Coins)</button>`;
+      } else if (ut.status === 'step2_running') {
+        const left = Math.max(0, ut.step2Left - elapsed);
+        badge = '<span class="badge b-cyan">5-Min Bonus Running</span>';
+        btn = left > 0
+          ? `<button class="btn btn-dark" disabled>Keep Using • ${fmtTime(left)}</button>`
+          : `<button class="btn btn-cyan" onclick="pickProof('${ut.id}',2)">Submit 5-Min Proof (+${ut.step2_coins} Coins)</button>`;
+      } else if (ut.status === 'step2_ready') {
+        badge = '<span class="badge b-red">Re-upload Needed</span>';
+        btn = `<button class="btn btn-cyan" onclick="pickProof('${ut.id}',2)">Re-upload Step 2 Proof</button>`;
+      } else if (ut.status === 'review_ss2') {
+        badge = '<span class="badge b-muted">Bonus Under Review</span>';
+        btn = `<button class="btn btn-dark" disabled>Waiting for Admin Approval...</button>`;
+      } else if (ut.status === 'completed') {
+        badge = '<span class="badge b-lime">Completed</span>';
+        btn = `<button class="btn btn-dark" disabled>All Rewards Claimed</button>`;
+      }
+      return `<div class="card">${badge}<div class="task-title">${esc(ut.title)}</div><div class="task-rules">${esc(ut.rules)}</div>${btn}</div>`;
+    }).join('');
+  }
+
+  if (!STATE.availableTasks.length) {
+    avEl.innerHTML = '<div class="card" style="color:var(--muted);font-size:13px;text-align:center;">No new tasks available right now. Check back soon!</div>';
+  } else {
+    const can = STATE.user.gems >= STATE.user.gems_target;
+    avEl.innerHTML = STATE.availableTasks.map(t => `
+      <div class="card">
+        <div class="task-title">${esc(t.title)}</div>
+        <div class="reward-chips">
+          <span class="chip">2m Use: +${t.step1_coins}</span>
+          <span class="chip">Proof: +${t.step1_coins}</span>
+          <span class="chip">3h Bonus: +${t.step2_coins}</span>
+        </div>
+        <div class="task-rules">${esc(t.rules)}</div>
+        <button class="btn ${can ? 'btn-lime' : 'btn-dark'}" ${can ? '' : 'disabled'} onclick="unlockTask('${t.id}')">
+          ${can ? `Unlock Task (${STATE.user.gems_target} Gems)` : `Need ${STATE.user.gems_target} Gems`}
+        </button>
+      </div>
+    `).join('');
+  }
+}
+
+function renderWallet() {
+  const el = document.getElementById('wdHistory');
+  if (!STATE.withdrawals.length) {
+    el.innerHTML = '<div class="card" style="color:var(--muted);font-size:13px;text-align:center;">No withdrawals yet.</div>';
+    return;
+  }
+  el.innerHTML = STATE.withdrawals.map(w => {
+    const cls = w.status === 'paid' ? 'b-lime' : w.status === 'rejected' ? 'b-red' : 'b-gold';
+    return `<div class="card" style="display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div style="font-weight:800;">Rs.${w.amount_inr} • ${esc(w.method)}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:3px;">${esc(w.account_details)}</div>
+      </div>
+      <span class="badge ${cls}" style="margin:0;">${esc(w.status)}</span>
+    </div>`;
+  }).join('');
+}
+
+async function answerQuiz(choice) {
+  haptic('light');
+  try {
+    const r = await callApi('answer_quiz', { choice });
+    if (r.correct) {
+      haptic('medium');
+      STATE.quiz.solved = true;
+      document.getElementById('claimModal').style.display = 'flex';
+    } else {
+      toast('Wrong answer! Try the next one.');
+      STATE.quiz = r.quiz;
+      renderAll();
+    }
+  } catch (e) { toast(e.message); }
+}
+
+async function claimGem() {
+  const btn = document.getElementById('claimGemBtn');
+  btn.disabled = true;
+  try {
+    if (STATE.blockId) {
+      btn.textContent = 'Loading Ad...';
+      const ctrl = window.Adsgram.init({ blockId: String(STATE.blockId) });
+      await ctrl.show();
+    } else {
+      btn.textContent = 'Claiming...';
+    }
+    await callApi('claim_gem');
+    haptic('heavy');
+    toast('+1 Gem added!');
+    await loadState();
+  } catch (e) {
+    toast(e?.description || e?.message || 'Could not claim gem.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Claim +1 Gem';
+  }
+}
+
+async function unlockTask(taskId) {
+  haptic('medium');
+  try { await callApi('unlock_task', { taskId }); toast('Task unlocked!'); await loadState(); }
+  catch (e) { toast(e.message); }
+}
+
+async function startStep1(utId, link) {
+  try { await callApi('start_step1', { utId }); openExternal(link); await loadState(); }
+  catch (e) { toast(e.message); }
+}
+
+async function claimStep1(utId) {
+  haptic('medium');
+  try { const r = await callApi('claim_step1', { utId }); toast(`+${r.reward} Coins! Now upload screenshot.`); await loadState(); }
+  catch (e) { toast(e.message); }
+}
+
+async function startStep2(utId, link) {
+  try { await callApi('start_step2', { utId }); openExternal(link); await loadState(); }
+  catch (e) { toast(e.message); }
+}
+
+function pickProof(utId, step) {
+  uploadContext = { utId, step };
+  const inp = document.getElementById('proofPicker');
+  inp.value = '';
+  inp.click();
+}
+
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 1080;
+      let w = img.width, h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+        else { w = Math.round(w * maxDim / h); h = maxDim; }
+      }
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      resolve(c.toDataURL('image/jpeg', 0.72));
+    };
+    img.onerror = () => reject(new Error('Invalid image file'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+document.getElementById('proofPicker').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file || !uploadContext) return;
+  toast('Uploading screenshot...');
+  try {
+    const imageBase64 = await compressImage(file);
+    await callApi('upload_proof', { utId: uploadContext.utId, step: uploadContext.step, imageBase64 });
+    haptic('medium');
+    toast('Screenshot submitted for Admin review!');
+    await loadState();
+  } catch (err) { toast(err.message); }
+});
+
+function selectTier(rs, el) {
+  selectedTier = rs;
+  document.querySelectorAll('.tier').forEach(t => t.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+async function submitWithdraw() {
+  const method = document.getElementById('wdMethod').value;
+  const account_details = document.getElementById('wdDetails').value.trim();
+  const btn = document.getElementById('wdBtn');
+  btn.disabled = true;
+  try {
+    await callApi('withdraw', { amount_inr: selectedTier, method, account_details });
+    document.getElementById('wdDetails').value = '';
+    haptic('heavy');
+    toast('Redeem request submitted!');
+    await loadState();
+  } catch (e) { toast(e.message); }
+  finally { btn.disabled = false; }
+}
+
+// --- ADMIN PANEL ---
+async function loadAdmin() {
+  try {
+    const d = await callApi('admin_data');
+    document.getElementById('aBlockId').value = d.blockId || '';
+    document.getElementById('adminStats').innerHTML = `
+      <div class="stat-box"><div class="stat-v">${d.stats.users}</div><div class="stat-k">Total Users</div></div>
+      <div class="stat-box"><div class="stat-v">${d.stats.totalCoins}</div><div class="stat-k">Total Coins</div></div>
+      <div class="stat-box"><div class="stat-v">${d.stats.pendingProofs}</div><div class="stat-k">Pending Proofs</div></div>
+      <div class="stat-box"><div class="stat-v">${d.stats.pendingWithdrawals}</div><div class="stat-k">Pending Payouts</div></div>
+    `;
+
+    document.getElementById('adminProofs').innerHTML = !d.proofs.length
+      ? '<div class="card" style="color:var(--muted);font-size:13px;">No pending proofs.</div>'
+      : d.proofs.map(p => {
+          const step = p.status === 'review_ss1' ? 1 : 2;
+          const img = step === 1 ? p.step1_proof_url : p.step2_proof_url;
+          const coins = step === 1 ? (p.tg_tasks?.step1_coins || 50) : (p.tg_tasks?.step2_coins || 100);
+          return `<div class="card">
+            <span class="badge b-gold">Step ${step} (+${coins} Coins)</span>
+            <div style="font-weight:800;">${esc(p.tg_tasks?.title)} • ${esc(p.tg_users?.first_name)} (${p.tg_id})</div>
+            ${img ? `<a href="${esc(img)}" target="_blank"><img class="proof-img" src="${esc(img)}" /></a>` : ''}
+            <div class="row-2">
+              <button class="btn btn-lime btn-sm" onclick="reviewProof('${p.id}',${step},true)">Approve</button>
+              <button class="btn btn-danger btn-sm" onclick="reviewProof('${p.id}',${step},false)">Reject</button>
+            </div>
+          </div>`;
+        }).join('');
+
+    document.getElementById('adminWithdrawals').innerHTML = !d.withdrawals.length
+      ? '<div class="card" style="color:var(--muted);font-size:13px;">No pending withdrawals.</div>'
+      : d.withdrawals.map(w => `
+          <div class="card">
+            <div style="font-weight:800;">Rs.${w.amount_inr} (${w.coins} Coins) • ${esc(w.method)}</div>
+            <div style="font-size:13px;color:var(--cyan);margin:4px 0 10px;">${esc(w.account_details)} (${esc(w.tg_users?.first_name)})</div>
+            <div class="row-2">
+              <button class="btn btn-lime btn-sm" onclick="reviewWd('${w.id}',true)">Mark Paid</button>
+              <button class="btn btn-danger btn-sm" onclick="reviewWd('${w.id}',false)">Reject & Refund</button>
+            </div>
+          </div>
+        `).join('');
+
+    document.getElementById('adminTasks').innerHTML = !d.tasks.length
+      ? '<div class="card" style="color:var(--muted);font-size:13px;">No tasks created yet.</div>'
+      : d.tasks.map(t => `
+          <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div>
+              <div style="font-weight:800;">${esc(t.title)}</div>
+              <div style="font-size:12px;color:var(--muted);">${t.active ? 'LIVE' : 'PAUSED'}</div>
+            </div>
+            <button class="btn ${t.active ? 'btn-danger' : 'btn-lime'} btn-sm" style="width:auto;" onclick="toggleTask('${t.id}',${!t.active})">
+              ${t.active ? 'Pause' : 'Activate'}
+            </button>
+          </div>
+        `).join('');
+  } catch (e) { toast(e.message); }
+}
+
+async function adminAddTask() {
+  try {
+    await callApi('admin_add_task', {
+      title: document.getElementById('tTitle').value,
+      link: document.getElementById('tLink').value,
+      rules: document.getElementById('tRules').value,
+      step1_coins: document.getElementById('tS1').value,
+      step2_coins: document.getElementById('tS2').value
+    });
+    document.getElementById('tTitle').value = '';
+    document.getElementById('tLink').value = '';
+    document.getElementById('tRules').value = '';
+    toast('Task published!');
+    loadAdmin();
+  } catch (e) { toast(e.message); }
+}
+
+async function toggleTask(taskId, active) {
+  try { await callApi('admin_toggle_task', { taskId, active }); toast('Updated!'); loadAdmin(); }
+  catch (e) { toast(e.message); }
+}
+
+async function reviewProof(utId, step, approve) {
+  try { const r = await callApi('admin_review_proof', { utId, step, approve }); toast(r.msg); loadAdmin(); }
+  catch (e) { toast(e.message); }
+}
+
+async function reviewWd(wdId, approve) {
+  try { const r = await callApi('admin_review_wd', { wdId, approve }); toast(r.msg); loadAdmin(); }
+  catch (e) { toast(e.message); }
+}
+
+async function adminSaveBlock() {
+  try {
+    await callApi('admin_save_block', { blockId: document.getElementById('aBlockId').value });
+    toast('AdsGram Block ID saved!');
+    loadState();
+  } catch (e) { toast(e.message); }
+}
+
+setInterval(renderTasks, 1000);
+loadState();
+</script>
+</body>
+</html>
