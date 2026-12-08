@@ -415,7 +415,7 @@ function renderAll() {
 
   document.getElementById('claimSub').textContent = STATE.blockId
     ? 'Watch a quick rewarded ad to claim +1 Gem.'
-    : 'Tap below to claim +1 Gem into your meter.';
+    : 'View a quick sponsor ad to claim +1 Gem.';
   document.getElementById('claimModal').style.display = STATE.quiz.solved ? 'flex' : 'none';
 
   renderTasks();
@@ -530,23 +530,42 @@ async function answerQuiz(choice) {
   } catch (e) { toast(e.message); }
 }
 
+const MONETAG_URL = 'https://uplcm.com/4/11142116';
+
+async function showMonetagAd(btn) {
+  try { tg.openLink(MONETAG_URL); } catch { window.open(MONETAG_URL, '_blank'); }
+  for (let s = 5; s >= 1; s--) {
+    btn.textContent = `Verifying Ad (${s}s)...`;
+    await new Promise(r => setTimeout(r, 1000));
+  }
+}
+
 async function claimGem() {
   const btn = document.getElementById('claimGemBtn');
   btn.disabled = true;
   try {
-    if (STATE.blockId) {
+    let adsgramOk = false;
+    if (STATE.blockId && window.Adsgram) {
       btn.textContent = 'Loading Ad...';
-      const ctrl = window.Adsgram.init({ blockId: String(STATE.blockId) });
-      await ctrl.show();
-    } else {
-      btn.textContent = 'Claiming...';
+      const t0 = Date.now();
+      try {
+        const ctrl = window.Adsgram.init({ blockId: String(STATE.blockId) });
+        await ctrl.show();
+        adsgramOk = true;
+      } catch (adErr) {
+        if (Date.now() - t0 > 3000) throw adErr;
+      }
     }
+    if (!adsgramOk) {
+      await showMonetagAd(btn);
+    }
+    btn.textContent = 'Claiming...';
     await callApi('claim_gem');
     haptic('heavy');
     toast('+1 Gem added!');
     await loadState();
   } catch (e) {
-    toast(e?.description || e?.message || 'Could not claim gem.');
+    toast(e?.description || e?.message || 'Watch the full ad to claim +1 Gem.');
   } finally {
     btn.disabled = false;
     btn.textContent = 'Claim +1 Gem';
