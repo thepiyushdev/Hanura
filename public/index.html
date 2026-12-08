@@ -220,7 +220,10 @@
     <div class="section-title"><span>Pending & Active Tasks</span></div>
     <div id="myTasksList"></div>
 
-    <div class="section-title"><span>Unlock New Tasks</span></div>
+    <div class="section-title"><span>Sponsor Ad Task (Gem Unlock)</span></div>
+    <div id="adTaskBox"></div>
+
+    <div class="section-title"><span>Bonus Tasks (Free)</span></div>
     <div id="availTasksList"></div>
   </div>
 
@@ -426,61 +429,85 @@ function renderTasks() {
   if (!STATE) return;
   const elapsed = Date.now() - STATE._at;
   const myEl = document.getElementById('myTasksList');
+  const adEl = document.getElementById('adTaskBox');
   const avEl = document.getElementById('availTasksList');
 
   if (!STATE.myTasks.length) {
-    myEl.innerHTML = '<div class="card" style="color:var(--muted);font-size:13px;text-align:center;">No active tasks yet. Collect gems and unlock one below.</div>';
+    myEl.innerHTML = '<div class="card" style="color:var(--muted);font-size:13px;text-align:center;">No active tasks yet. Unlock the Sponsor Ad Task or pick a Bonus Task below.</div>';
   } else {
     myEl.innerHTML = STATE.myTasks.map(ut => {
+      const isAd = ut.link === 'AD_TASK';
       let badge = '<span class="badge b-cyan">Active</span>';
       let btn = '';
       if (ut.status === 'unlocked') {
         badge = '<span class="badge b-lime">Unlocked</span>';
-        btn = `<button class="btn btn-lime" onclick="startStep1('${ut.id}','${esc(ut.link)}')">Open & Use 2 Min (+${ut.step1_coins} Coins)</button>`;
+        btn = isAd
+          ? `<button class="btn btn-lime" onclick="startStep1('${ut.id}','AD_TASK')">Open Ad & Start 2m Timer (+${ut.step1_coins} Coins)</button>`
+          : `<button class="btn btn-lime" onclick="startStep1('${ut.id}','${esc(ut.link)}')">Open & Use 2 Min (+${ut.step1_coins} Coins)</button>`;
       } else if (ut.status === 'step1_running') {
         const left = Math.max(0, ut.step1Left - elapsed);
         badge = '<span class="badge b-cyan">Timer Running</span>';
         btn = left > 0
-          ? `<button class="btn btn-dark" disabled>Use App/Bot • ${fmtTime(left)}</button>`
+          ? `<button class="btn btn-dark" disabled>${isAd ? 'Use Ad App/Bot' : 'Keep Using'} • ${fmtTime(left)}</button>`
           : `<button class="btn btn-lime" onclick="claimStep1('${ut.id}')">Claim +${ut.step1_coins} Coins</button>`;
       } else if (ut.status === 'pending_ss1') {
-        badge = '<span class="badge b-gold">Pending Proof</span>';
-        btn = `<button class="btn btn-cyan" onclick="pickProof('${ut.id}',1)">Upload Screenshot (+${ut.step1_coins} Coins)</button>`;
+        badge = '<span class="badge b-gold">Homepage Proof Needed</span>';
+        btn = `<button class="btn btn-cyan" onclick="pickProof('${ut.id}',1)">${isAd ? 'Upload Ad App/Bot Homepage SS' : 'Upload Screenshot'} (+${ut.step1_coins} Coins)</button>`;
       } else if (ut.status === 'review_ss1') {
         badge = '<span class="badge b-muted">Under Review</span>';
-        btn = `<button class="btn btn-dark" disabled>Waiting for Admin Approval...</button>`;
+        btn = '<button class="btn btn-dark" disabled>Waiting for Admin Approval...</button>';
       } else if (ut.status === 'cooldown_3h') {
         const left = Math.max(0, ut.cooldownLeft - elapsed);
         badge = '<span class="badge b-gold">3h Bonus Locked</span>';
         btn = left > 0
           ? `<button class="btn btn-dark" disabled>Unlocks in ${fmtTime(left)}</button>`
-          : `<button class="btn btn-lime" onclick="startStep2('${ut.id}','${esc(ut.link)}')">Start 5-Min Bonus (+${ut.step2_coins} Coins)</button>`;
+          : `<button class="btn btn-lime" onclick="startStep2('${ut.id}','${esc(ut.link)}')">${isAd ? 'Start 5m Bonus (Open Same App/Bot)' : 'Start 5-Min Bonus'} (+${ut.step2_coins} Coins)</button>`;
       } else if (ut.status === 'step2_running') {
         const left = Math.max(0, ut.step2Left - elapsed);
         badge = '<span class="badge b-cyan">5-Min Bonus Running</span>';
         btn = left > 0
           ? `<button class="btn btn-dark" disabled>Keep Using • ${fmtTime(left)}</button>`
-          : `<button class="btn btn-cyan" onclick="pickProof('${ut.id}',2)">Submit 5-Min Proof (+${ut.step2_coins} Coins)</button>`;
+          : `<button class="btn btn-cyan" onclick="pickProof('${ut.id}',2)">Submit 5-Min Homepage Proof (+${ut.step2_coins} Coins)</button>`;
       } else if (ut.status === 'step2_ready') {
         badge = '<span class="badge b-red">Re-upload Needed</span>';
         btn = `<button class="btn btn-cyan" onclick="pickProof('${ut.id}',2)">Re-upload Step 2 Proof</button>`;
       } else if (ut.status === 'review_ss2') {
         badge = '<span class="badge b-muted">Bonus Under Review</span>';
-        btn = `<button class="btn btn-dark" disabled>Waiting for Admin Approval...</button>`;
+        btn = '<button class="btn btn-dark" disabled>Waiting for Admin Approval...</button>';
       } else if (ut.status === 'completed') {
         badge = '<span class="badge b-lime">Completed</span>';
-        btn = `<button class="btn btn-dark" disabled>All Rewards Claimed</button>`;
+        btn = '<button class="btn btn-dark" disabled>All Rewards Claimed</button>';
       }
       return `<div class="card">${badge}<div class="task-title">${esc(ut.title)}</div><div class="task-rules">${esc(ut.rules)}</div>${btn}</div>`;
     }).join('');
   }
 
-  if (!STATE.availableTasks.length) {
-    avEl.innerHTML = '<div class="card" style="color:var(--muted);font-size:13px;text-align:center;">No new tasks available right now. Check back soon!</div>';
-  } else {
+  if (STATE.adTask) {
+    const t = STATE.adTask;
     const can = STATE.user.gems >= STATE.user.gems_target;
+    adEl.innerHTML = `
+      <div class="card card-accent">
+        <span class="badge b-lime">Up to +${t.step1_coins * 2 + t.step2_coins} Coins</span>
+        <div class="task-title">${esc(t.title)}</div>
+        <div class="reward-chips">
+          <span class="chip">2m Use: +${t.step1_coins}</span>
+          <span class="chip">Homepage SS: +${t.step1_coins}</span>
+          <span class="chip">3h Bonus: +${t.step2_coins}</span>
+        </div>
+        <div class="task-rules">1. Tap Unlock using Gems.<br>2. Open the Ad & download/open the bot or app shown.<br>3. Use for 2 mins & submit its homepage screenshot.</div>
+        <button class="btn ${can ? 'btn-lime' : 'btn-dark'}" ${can ? '' : 'disabled'} onclick="unlockTask('${t.id}')">
+          ${can ? `Unlock Ad Task (${STATE.user.gems_target} Gems)` : `Collect ${STATE.user.gems_target} Gems to Unlock`}
+        </button>
+      </div>
+    `;
+  }
+
+  if (!STATE.availableTasks.length) {
+    avEl.innerHTML = '<div class="card" style="color:var(--muted);font-size:13px;text-align:center;">No bonus tasks right now.</div>';
+  } else {
     avEl.innerHTML = STATE.availableTasks.map(t => `
       <div class="card">
+        <span class="badge b-cyan">No Gems Needed</span>
         <div class="task-title">${esc(t.title)}</div>
         <div class="reward-chips">
           <span class="chip">2m Use: +${t.step1_coins}</span>
@@ -488,9 +515,7 @@ function renderTasks() {
           <span class="chip">3h Bonus: +${t.step2_coins}</span>
         </div>
         <div class="task-rules">${esc(t.rules)}</div>
-        <button class="btn ${can ? 'btn-lime' : 'btn-dark'}" ${can ? '' : 'disabled'} onclick="unlockTask('${t.id}')">
-          ${can ? `Unlock Task (${STATE.user.gems_target} Gems)` : `Need ${STATE.user.gems_target} Gems`}
-        </button>
+        <button class="btn btn-cyan" onclick="unlockTask('${t.id}')">Start Bonus Task (Free)</button>
       </div>
     `).join('');
   }
@@ -579,8 +604,26 @@ async function unlockTask(taskId) {
 }
 
 async function startStep1(utId, link) {
-  try { await callApi('start_step1', { utId }); openExternal(link); await loadState(); }
-  catch (e) { toast(e.message); }
+  try {
+    await callApi('start_step1', { utId });
+    if (link === 'AD_TASK') {
+      let adOpened = false;
+      if (STATE.blockId && window.Adsgram) {
+        try {
+          const ctrl = window.Adsgram.init({ blockId: String(STATE.blockId) });
+          await ctrl.show();
+          adOpened = true;
+        } catch {}
+      }
+      if (!adOpened) {
+        try { tg.openLink(MONETAG_URL); } catch { window.open(MONETAG_URL, '_blank'); }
+      }
+      toast('Open/download the ad app or bot, use 2 mins & take a homepage screenshot!');
+    } else {
+      openExternal(link);
+    }
+    await loadState();
+  } catch (e) { toast(e.message); }
 }
 
 async function claimStep1(utId) {
@@ -590,8 +633,15 @@ async function claimStep1(utId) {
 }
 
 async function startStep2(utId, link) {
-  try { await callApi('start_step2', { utId }); openExternal(link); await loadState(); }
-  catch (e) { toast(e.message); }
+  try {
+    await callApi('start_step2', { utId });
+    if (link === 'AD_TASK') {
+      toast('Open the same app/bot from Step 1 for 5 mins, then upload a fresh homepage screenshot!');
+    } else {
+      openExternal(link);
+    }
+    await loadState();
+  } catch (e) { toast(e.message); }
 }
 
 function pickProof(utId, step) {

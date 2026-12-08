@@ -11,11 +11,7 @@ const {
   reviewWithdrawal
 } = require('./_lib');
 
-const REDEEM_TIERS = {
-  10: 1000,
-  25: 2500,
-  50: 5000
-};
+const REDEEM_TIERS = { 10: 1000, 25: 2500, 50: 5000 };
 
 async function getOrCreateUser(tgUser) {
   const tgId = Number(tgUser.id);
@@ -47,6 +43,30 @@ async function getOrCreateUser(tgUser) {
   return inserted || fresh;
 }
 
+async function getOrCreateAdTask() {
+  const { data: existing } = await supabase
+    .from('tg_tasks')
+    .select('*')
+    .eq('link', 'AD_TASK')
+    .limit(1)
+    .maybeSingle();
+  if (existing) return existing;
+
+  const { data: created } = await supabase
+    .from('tg_tasks')
+    .insert({
+      title: 'Sponsor Ad Task',
+      link: 'AD_TASK',
+      rules: 'Open the ad, download or start the bot/app shown, use it for 2 mins, and submit a screenshot of its homepage.',
+      step1_coins: 50,
+      step2_coins: 100,
+      active: true
+    })
+    .select('*')
+    .single();
+  return created;
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json');
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -63,7 +83,8 @@ module.exports = async (req, res) => {
 
     if (action === 'state') {
       const now = Date.now();
-      const [tasksRes, myRes, wdRes, setRes] = await Promise.all([
+      const [adTask, tasksRes, myRes, wdRes, setRes] = await Promise.all([
+        getOrCreateAdTask(),
         supabase.from('tg_tasks').select('*').eq('active', true).order('created_at', { ascending: false }),
         supabase.from('tg_user_tasks').select('*, tg_tasks(title, link, rules, step1_coins, step2_coins)').eq('tg_id', user.tg_id).order('created_at', { ascending: false }),
         supabase.from('tg_withdrawals').select('*').eq('tg_id', user.tg_id).order('created_at', { ascending: false }).limit(20),
@@ -97,8 +118,8 @@ module.exports = async (req, res) => {
         };
       });
 
-      const inProgressIds = new Set(myTasks.filter((x) => x.status !== 'completed').map((x) => x.task_id));
-      const availableTasks = (tasksRes.data || []).filter((t) => !inProgressIds.has(t.id));
+      const startedManualIds = new Set(myTasks.filter((x) => x.link !== 'AD_TASK').map((x) => x.task_id));
+      const availableTasks = (tasksRes.data || []).filter((t) => t.link !== 'AD_TASK' && !startedManualIds.has(t.id));
 
       return res.json({
         user: {
@@ -116,6 +137,7 @@ module.exports = async (req, res) => {
           solved: !!user.quiz_data.solved
         },
         blockId: setRes.data?.value || '',
+        adTask,
         availableTasks,
         myTasks,
         withdrawals: wdRes.data || []
@@ -153,12 +175,38 @@ module.exports = async (req, res) => {
       const taskId = req.body.taskId;
       const { data: task } = await supabase.from('tg_tasks').select('*').eq('id', taskId).eq('active', true).maybeSingle();
       if (!task) return res.status(404).json({ error: 'Task not available.' });
-      if (user.gems < user.gems_target) return res.status(400).json({ error: `Need ${user.gems_target} gems to unlock.` });
 
-      await supabase.from('tg_users').update({
-        gems: user.gems - user.gems_target,
-        gems_target: randTarget()
-      }).eq('tg_id', user.tg_id);
+      const isAdTask = task.link === 'AD_TASK';
+
+      if (isAdTask) {
+        if (user.gems < user.gems_target) {
+          return res.status(400).json({ error: `Need ${user.gems_target} gems to unlock the Ad Task.` });
+        }
+        const { data: openAd } = await supabase
+          .from('tg_user_tasks')
+          .select('id')
+          .eq('tg_id', user.tg_id)
+          .eq('task_id', task.id)
+          .in('status', ['unlocked', 'step1_running', 'pending_ss1'])
+          .limit(1)
+          .maybeSingle();
+        if (openAd) {
+          return res.status(400).json({ error: 'Finish your active Ad Task above first.' });
+        }
+        await supabase.from('tg_users').update({
+          gems: user.gems - user.gems_target,
+          gems_target: randTarget()
+        }).eq('tg_id', user.tg_id);
+      } else {
+        const { data: dup } = await supabase
+          .from('tg_user_tasks')
+          .select('id')
+          .eq('tg_id', user.tg_id)
+          .eq('task_id', task.id)
+          .limit(1)
+          .maybeSingle();
+        if (dup) return res.status(400).json({ error: 'Task already started.' });
+      }
 
       await supabase.from('tg_user_tasks').insert({
         tg_id: user.tg_id,
@@ -307,70 +355,6 @@ module.exports = async (req, res) => {
         }
       }).catch(() => {});
 
-      return res.json({ ok: true });
-    }
-
-    // --- ADMIN ROUTES ---
-    if (!isAdmin) return res.status(403).json({ error: 'Admin only.' });
-
-    if (action === 'admin_data') {
-      const [uRes, tRes, pRes, wRes, sRes] = await Promise.all([
-        supabase.from('tg_users').select('tg_id, coins'),
-        supabase.from('tg_tasks').select('*').order('created_at', { ascending: false }),
-        supabase.from('tg_user_tasks').select('*, tg_tasks(title, step1_coins, step2_coins), tg_users(first_name, username)').in('status', ['review_ss1', 'review_ss2']).order('created_at', { ascending: true }),
-        supabase.from('tg_withdrawals').select('*, tg_users(first_name, username)').eq('status', 'pending').order('created_at', { ascending: true }),
-        supabase.from('tg_settings').select('value').eq('key', 'adsgram_block_id').maybeSingle()
-      ]);
-
-      const users = uRes.data || [];
-      return res.json({
-        stats: {
-          users: users.length,
-          totalCoins: users.reduce((s, x) => s + (x.coins || 0), 0),
-          pendingProofs: (pRes.data || []).length,
-          pendingWithdrawals: (wRes.data || []).length
-        },
-        tasks: tRes.data || [],
-        proofs: pRes.data || [],
-        withdrawals: wRes.data || [],
-        blockId: sRes.data?.value || ''
-      });
-    }
-
-    if (action === 'admin_add_task') {
-      const { title, link, rules, step1_coins, step2_coins } = req.body;
-      if (!title || !link || !rules) return res.status(400).json({ error: 'Fill title, link and rules.' });
-      await supabase.from('tg_tasks').insert({
-        title: title.trim(),
-        link: link.trim(),
-        rules: rules.trim(),
-        step1_coins: Number(step1_coins) || 50,
-        step2_coins: Number(step2_coins) || 100,
-        active: true
-      });
-      return res.json({ ok: true });
-    }
-
-    if (action === 'admin_toggle_task') {
-      await supabase.from('tg_tasks').update({ active: !!req.body.active }).eq('id', req.body.taskId);
-      return res.json({ ok: true });
-    }
-
-    if (action === 'admin_review_proof') {
-      const result = await reviewTaskProof(req.body.utId, Number(req.body.step), !!req.body.approve);
-      return res.json(result);
-    }
-
-    if (action === 'admin_review_wd') {
-      const result = await reviewWithdrawal(req.body.wdId, !!req.body.approve);
-      return res.json(result);
-    }
-
-    if (action === 'admin_save_block') {
-      await supabase.from('tg_settings').upsert({
-        key: 'adsgram_block_id',
-        value: String(req.body.blockId || '').trim()
-      });
       return res.json({ ok: true });
     }
 
