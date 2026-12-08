@@ -393,7 +393,7 @@ function renderAll() {
   document.getElementById('hTarget').textContent = u.gems_target;
   document.getElementById('hCoins').textContent = u.coins;
   document.getElementById('wCoins').textContent = u.coins;
-  if (u.isAdmin) document.getElementById('navAdmin').style.display = 'flex';
+  
 
   const pct = Math.min(100, Math.round((u.gems / u.gems_target) * 100));
   document.getElementById('meterPct').textContent = pct + '%';

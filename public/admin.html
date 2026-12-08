@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hanura Admin Panel</title>
+  <style>
+    :root {
+      --bg: #080b12;
+      --surface: #111623;
+      --surface-2: #182032;
+      --border: rgba(255,255,255,0.09);
+      --lime: #b4f536;
+      --cyan: #38bdf8;
+      --gold: #fbbf24;
+      --danger: #fb7185;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #132035 0%, var(--bg) 50%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .login-wrap {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .login-card {
+      width: 100%; max-width: 380px;
+      background: linear-gradient(180deg, rgba(24,32,50,0.95), rgba(13,18,30,0.98));
+      border: 1px solid rgba(180,245,54,0.28);
+      border-radius: 20px; padding: 26px 22px; text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    .logo {
+      width: 48px; height: 48px; border-radius: 14px; margin: 0 auto 12px;
+      background: linear-gradient(135deg, var(--lime), #65a30d);
+      color: #080b12; display: grid; place-items: center; font-weight: 900; font-size: 22px;
+    }
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 13px 16px; background: rgba(8,11,18,0.9); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 16px 16px 40px; }
+    .tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px;
+    }
+    .tab-btn {
+      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+      border-radius: 12px; padding: 11px 6px; font-size: 13px; font-weight: 800; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--lime); color: #080b12; border-color: var(--lime); }
+
+    .card {
+      background: linear-gradient(180deg, rgba(24,32,50,0.9), rgba(15,20,33,0.95));
+      border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 14px;
+    }
+    .card-accent { border-color: rgba(180,245,54,0.3); }
+    .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+    @media (min-width: 560px) { .stat-grid { grid-template-columns: repeat(4, 1fr); } }
+    .stat-box { background: #101624; border: 1px solid var(--border); border-radius: 14px; padding: 13px; }
+    .stat-v { font-size: 22px; font-weight: 900; color: var(--lime); }
+    .stat-k { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .input, .textarea {
+      width: 100%; background: #0b101b; color: #fff;
+      border: 1px solid var(--border); border-radius: 11px;
+      padding: 12px 13px; font-size: 14px; margin-bottom: 10px; outline: none;
+    }
+    .input:focus, .textarea:focus { border-color: var(--lime); }
+    .btn {
+      width: 100%; border: none; border-radius: 11px; padding: 12px 14px;
+      font-size: 14px; font-weight: 800; cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-lime { background: var(--lime); color: #080b12; }
+    .btn-cyan { background: var(--cyan); color: #080b12; }
+    .btn-dark { background: #1e283d; color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: rgba(251,113,133,0.16); color: var(--danger); border: 1px solid rgba(251,113,133,0.35); }
+    .btn-sm { padding: 8px 12px; font-size: 12px; width: auto; }
+
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .sec-title { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); margin: 16px 2px 9px; }
+    .badge { display: inline-block; font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 7px; margin-bottom: 6px; background: rgba(251,191,36,0.15); color: var(--gold); }
+    .user-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: #0c101a; border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px;
+    }
+    .proof-img { width: 100%; max-height: 280px; object-fit: contain; border-radius: 11px; background: #05080f; margin: 10px 0; border: 1px solid var(--border); }
+    .chk { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 11px; cursor: pointer; }
+    #toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: #1e293b; color: #fff; border: 1px solid rgba(255,255,255,0.14);
+      padding: 10px 18px; border-radius: 12px; font-size: 13px; font-weight: 600;
+      display: none; z-index: 50; max-width: 92%; text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN VIEW -->
+  <div class="login-wrap" id="loginView">
+    <div class="login-card">
+      <div class="logo">H</div>
+      <h2 style="margin:0 0 6px;">Hanura Admin</h2>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 18px;">Enter your admin password to manage users, broadcasts, tasks, and payouts.</p>
+      <input class="input" id="passInput" type="password" placeholder="Admin Password" onkeydown="if(event.key==='Enter') doLogin()" />
+      <button class="btn btn-lime" id="loginBtn" onclick="doLogin()">Unlock Admin Panel</button>
+    </div>
+  </div>
+
+  <!-- DASHBOARD VIEW -->
+  <div id="dashView" style="display:none;">
+    <div class="topbar">
+      <div style="font-weight:900;letter-spacing:0.5px;">HANURA <span style="color:var(--lime);">ADMIN</span></div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-dark btn-sm" onclick="loadDashboard()">Refresh</button>
+        <button class="btn btn-danger btn-sm" onclick="doLogout()">Logout</button>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <div class="stat-grid" id="statsGrid"></div>
+
+      <div class="tabs">
+        <button class="tab-btn active" id="tbUsers" onclick="switchTab('users')">Users & Msg</button>
+        <button class="tab-btn" id="tbReview" onclick="switchTab('review')">Proofs & Pay</button>
+        <button class="tab-btn" id="tbTasks" onclick="switchTab('tasks')">Tasks & Ads</button>
+      </div>
+
+      <!-- TAB 1: USERS & MESSAGING -->
+      <div id="paneUsers">
+        <div class="card card-accent">
+          <div style="font-weight:800;margin-bottom:8px;">Broadcast Message (All Users)</div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px;">
+            <button class="btn btn-dark btn-sm" onclick="fillTemplate('earn')">Start Earning Template</button>
+            <button class="btn btn-dark btn-sm" onclick="fillTemplate('task')">New Task Template</button>
+          </div>
+          <textarea class="textarea" id="bcMsg" rows="3" placeholder="Write a message to send to every bot user..."></textarea>
+          <label class="chk"><input type="checkbox" id="bcBtn" checked /> Attach "Start Earning Now" button</label>
+          <button class="btn btn-lime" id="bcSendBtn" onclick="sendBroadcast()">Send Broadcast to All Users</button>
+        </div>
+
+        <div class="card">
+          <div style="font-weight:800;margin-bottom:8px;">Direct Message (Single User)</div>
+          <input class="input" id="dmTarget" placeholder="Telegram User ID (or click Msg on a user below)" />
+          <textarea class="textarea" id="dmMsg" rows="2" placeholder="Write a personal message from the bot..."></textarea>
+          <label class="chk"><input type="checkbox" id="dmBtn" checked /> Attach "Open Hanura" button</label>
+          <button class="btn btn-cyan" id="dmSendBtn" onclick="sendDirectMsg()">Send Message to User</button>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <span style="font-weight:800;">Registered Users</span>
+            <span style="font-size:12px;color:var(--muted);" id="userCountLbl">0 users</span>
+          </div>
+          <input class="input" id="userSearch" placeholder="Search by Name, @username, or Telegram ID..." oninput="renderUsers()" />
+          <div id="usersList" style="display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto;"></div>
+        </div>
+      </div>
+
+      <!-- TAB 2: PROOFS & WITHDRAWALS -->
+      <div id="paneReview" style="display:none;">
+        <div class="sec-title">Pending Screenshot Proofs</div>
+        <div id="proofsList"></div>
+
+        <div class="sec-title">Pending Withdrawals</div>
+        <div id="wdList"></div>
+      </div>
+
+      <!-- TAB 3: TASKS & ADS -->
+      <div id="paneTasks" style="display:none;">
+        <div class="card">
+          <div style="font-weight:800;margin-bottom:10px;">Publish New Task</div>
+          <input class="input" id="tTitle" placeholder="Task Title (e.g. Partner Bot)" />
+          <input class="input" id="tLink" placeholder="Link (https://t.me/... or https://...)" />
+          <textarea class="textarea" id="tRules" rows="2" placeholder="Rules (e.g. Open bot, use for 2 min, submit screenshot)"></textarea>
+          <div class="row-2">
+            <input class="input" id="tS1" type="number" value="50" placeholder="Step 1 Coins" />
+            <input class="input" id="tS2" type="number" value="100" placeholder="Step 2 Coins" />
+          </div>
+          <button class="btn btn-lime" onclick="addTask()">Publish Task</button>
+        </div>
+
+        <div class="sec-title">Manage Tasks</div>
+        <div id="tasksList"></div>
+
+        <div class="card" style="margin-top:14px;">
+          <div style="font-weight:800;margin-bottom:6px;">AdsGram Block ID (For Later)</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Leave blank for test mode. Enter your AdsGram Rewarded Block ID and save when ready for live ads.</div>
+          <input class="input" id="aBlockId" placeholder="AdsGram Block ID" />
+          <button class="btn btn-cyan" onclick="saveBlock()">Save Block ID</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+<script>
+let ADMIN_PASS = sessionStorage.getItem('hanura_admin_pass') || '';
+let USERS = [];
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.style.display = 'block';
+  clearTimeout(window._t);
+  window._t = setTimeout(() => el.style.display = 'none', 3000);
+}
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+async function adminApi(action, payload = {}) {
+  const r = await fetch('/api/admin', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-admin-password': ADMIN_PASS },
+    body: JSON.stringify({ action, ...payload })
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || 'Request failed');
+  return d;
+}
+
+async function doLogin() {
+  const inp = document.getElementById('passInput').value;
+  if (!inp) return toast('Enter your password.');
+  const btn = document.getElementById('loginBtn');
+  btn.disabled = true; btn.textContent = 'Checking...';
+  ADMIN_PASS = inp;
+  try {
+    await adminApi('login');
+    sessionStorage.setItem('hanura_admin_pass', ADMIN_PASS);
+    document.getElementById('loginView').style.display = 'none';
+    document.getElementById('dashView').style.display = 'block';
+    loadDashboard();
+  } catch (e) {
+    ADMIN_PASS = '';
+    toast(e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Unlock Admin Panel';
+  }
+}
+
+function doLogout() {
+  sessionStorage.removeItem('hanura_admin_pass');
+  ADMIN_PASS = '';
+  document.getElementById('passInput').value = '';
+  document.getElementById('dashView').style.display = 'none';
+  document.getElementById('loginView').style.display = 'flex';
+}
+
+function switchTab(tab) {
+  ['users', 'review', 'tasks'].forEach(t => {
+    document.getElementById('pane' + t.charAt(0).toUpperCase() + t.slice(1)).style.display = t === tab ? 'block' : 'none';
+    document.getElementById('tb' + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle('active', t === tab);
+  });
+}
+
+async function loadDashboard() {
+  try {
+    const d = await adminApi('dashboard');
+    USERS = d.usersList || [];
+    document.getElementById('aBlockId').value = d.blockId || '';
+
+    document.getElementById('statsGrid').innerHTML = `
+      <div class="stat-box"><div class="stat-v">${d.stats.users}</div><div class="stat-k">Total Users</div></div>
+      <div class="stat-box"><div class="stat-v">${d.stats.totalCoins}</div><div class="stat-k">Total Coins</div></div>
+      <div class="stat-box"><div class="stat-v">${d.stats.pendingProofs}</div><div class="stat-k">Pending Proofs</div></div>
+      <div class="stat-box"><div class="stat-v">${d.stats.pendingWithdrawals}</div><div class="stat-k">Pending Payouts</div></div>
+    `;
+
+    renderUsers();
+
+    document.getElementById('proofsList').innerHTML = !d.proofs.length
+      ? '<div class="card" style="color:var(--muted);font-size:13px;">No pending proofs.</div>'
+      : d.proofs.map(p => {
+          const step = p.status === 'review_ss1' ? 1 : 2;
+          const img = step === 1 ? p.step1_proof_url : p.step2_proof_url;
+          const coins = step === 1 ? (p.tg_tasks?.step1_coins || 50) : (p.tg_tasks?.step2_coins || 100);
+          return `<div class="card">
+            <span class="badge">Step ${step} • +${coins} Coins</span>
+            <div style="font-weight:800;">${esc(p.tg_tasks?.title)} • ${esc(p.tg_users?.first_name)} (${p.tg_id})</div>
+            ${img ? `<a href="${esc(img)}" target="_blank"><img class="proof-img" src="${esc(img)}" /></a>` : ''}
+            <div class="row-2">
+              <button class="btn btn-lime" onclick="reviewProof('${p.id}',${step},true)">Approve</button>
+              <button class="btn btn-danger" onclick="reviewProof('${p.id}',${step},false)">Reject</button>
+            </div>
+          </div>`;
+        }).join('');
+
+    document.getElementById('wdList').innerHTML = !d.withdrawals.length
+      ? '<div class="card" style="color:var(--muted);font-size:13px;">No pending withdrawals.</div>'
+      : d.withdrawals.map(w => `
+          <div class="card">
+            <div style="font-weight:800;">Rs.${w.amount_inr} (${w.coins} Coins) • ${esc(w.method)}</div>
+            <div style="font-size:13px;color:var(--cyan);margin:4px 0 10px;">${esc(w.account_details)} — ${esc(w.tg_users?.first_name)} (${w.tg_id})</div>
+            <div class="row-2">
+              <button class="btn btn-lime" onclick="reviewWd('${w.id}',true)">Mark Paid</button>
+              <button class="btn btn-danger" onclick="reviewWd('${w.id}',false)">Reject & Refund</button>
+            </div>
+          </div>
+        `).join('');
+
+    document.getElementById('tasksList').innerHTML = !d.tasks.length
+      ? '<div class="card" style="color:var(--muted);font-size:13px;">No tasks published yet.</div>'
+      : d.tasks.map(t => `
+          <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div>
+              <div style="font-weight:800;">${esc(t.title)}</div>
+              <div style="font-size:12px;color:var(--muted);">${t.active ? 'LIVE' : 'PAUSED'} • Step1: ${t.step1_coins} • Step2: ${t.step2_coins}</div>
+            </div>
+            <button class="btn ${t.active ? 'btn-danger' : 'btn-lime'} btn-sm" onclick="toggleTask('${t.id}',${!t.active})">
+              ${t.active ? 'Pause' : 'Activate'}
+            </button>
+          </div>
+        `).join('');
+  } catch (e) {
+    toast(e.message);
+    if (e.message.toLowerCase().includes('password')) doLogout();
+  }
+}
+
+function renderUsers() {
+  const q = (document.getElementById('userSearch').value || '').trim().toLowerCase();
+  const filtered = q
+    ? USERS.filter(u =>
+        String(u.tg_id).includes(q) ||
+        String(u.first_name || '').toLowerCase().includes(q) ||
+        String(u.username || '').toLowerCase().includes(q)
+      )
+    : USERS;
+
+  document.getElementById('userCountLbl').textContent = `${filtered.length} shown`;
+  const box = document.getElementById('usersList');
+  if (!filtered.length) {
+    box.innerHTML = '<div style="font-size:13px;color:var(--muted);text-align:center;padding:12px;">No users found.</div>';
+    return;
+  }
+
+  box.innerHTML = filtered.slice(0, 100).map(u => `
+    <div class="user-row">
+      <div style="min-width:0;">
+        <div style="font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+          ${esc(u.first_name || 'Player')} <span style="color:var(--cyan);font-weight:600;">${u.username ? '@' + esc(u.username) : ''}</span>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;">
+          ID: ${u.tg_id} • Gems: ${u.gems || 0} • Coins: ${u.coins || 0}
+        </div>
+      </div>
+      <button class="btn btn-dark btn-sm" onclick="selectUser('${u.tg_id}')">Msg</button>
+    </div>
+  `).join('');
+}
+
+function selectUser(tgId) {
+  document.getElementById('dmTarget').value = tgId;
+  const msg = document.getElementById('dmMsg');
+  msg.focus();
+  msg.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  toast('Selected User ID: ' + tgId);
+}
+
+function fillTemplate(type) {
+  const box = document.getElementById('bcMsg');
+  box.value = type === 'earn'
+    ? 'Hey! New quizzes and tasks are ready today. Open Hanura now and start earning coins!'
+    : 'A new High-Reward Task is now live! Collect gems to unlock it and earn up to +200 Coins.';
+}
+
+async function sendBroadcast() {
+  const message = document.getElementById('bcMsg').value.trim();
+  const includeButton = document.getElementById('bcBtn').checked;
+  if (!message) return toast('Please write a message first.');
+  const btn = document.getElementById('bcSendBtn');
+  btn.disabled = true; btn.textContent = 'Sending Broadcast...';
+  try {
+    const r = await adminApi('broadcast', { message, includeButton });
+    document.getElementById('bcMsg').value = '';
+    toast(`Broadcast sent! Delivered: ${r.sent} | Failed: ${r.failed}`);
+  } catch (e) { toast(e.message); }
+  finally { btn.disabled = false; btn.textContent = 'Send Broadcast to All Users'; }
+}
+
+async function sendDirectMsg() {
+  const targetId = document.getElementById('dmTarget').value.trim();
+  const message = document.getElementById('dmMsg').value.trim();
+  const includeButton = document.getElementById('dmBtn').checked;
+  if (!targetId || !message) return toast('Enter both User ID and message.');
+  const btn = document.getElementById('dmSendBtn');
+  btn.disabled = true; btn.textContent = 'Sending...';
+  try {
+    await adminApi('dm_user', { targetId, message, includeButton });
+    document.getElementById('dmMsg').value = '';
+    toast('Message sent to user!');
+  } catch (e) { toast(e.message); }
+  finally { btn.disabled = false; btn.textContent = 'Send Message to User'; }
+}
+
+async function addTask() {
+  try {
+    await adminApi('add_task', {
+      title: document.getElementById('tTitle').value,
+      link: document.getElementById('tLink').value,
+      rules: document.getElementById('tRules').value,
+      step1_coins: document.getElementById('tS1').value,
+      step2_coins: document.getElementById('tS2').value
+    });
+    document.getElementById('tTitle').value = '';
+    document.getElementById('tLink').value = '';
+    document.getElementById('tRules').value = '';
+    toast('Task published!');
+    loadDashboard();
+  } catch (e) { toast(e.message); }
+}
+
+async function toggleTask(taskId, active) {
+  try { await adminApi('toggle_task', { taskId, active }); toast('Task updated!'); loadDashboard(); }
+  catch (e) { toast(e.message); }
+}
+
+async function reviewProof(utId, step, approve) {
+  try { const r = await adminApi('review_proof', { utId, step, approve }); toast(r.msg); loadDashboard(); }
+  catch (e) { toast(e.message); }
+}
+
+async function reviewWd(wdId, approve) {
+  try { const r = await adminApi('review_wd', { wdId, approve }); toast(r.msg); loadDashboard(); }
+  catch (e) { toast(e.message); }
+}
+
+async function saveBlock() {
+  try {
+    await adminApi('save_block', { blockId: document.getElementById('aBlockId').value });
+    toast('AdsGram Block ID saved!');
+  } catch (e) { toast(e.message); }
+}
+
+if (ADMIN_PASS) {
+  adminApi('login').then(() => {
+    document.getElementById('loginView').style.display = 'none';
+    document.getElementById('dashView').style.display = 'block';
+    loadDashboard();
+  }).catch(() => {
+    sessionStorage.removeItem('hanura_admin_pass');
+    ADMIN_PASS = '';
+  });
+}
+</script>
+</body>
+</html>
