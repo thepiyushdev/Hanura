@@ -77,7 +77,7 @@ async function reviewTaskProof(utId, step, approve) {
     .eq('id', utId)
     .single();
 
-  if (!ut) return { ok: false, msg: 'Task record nahi mila.' };
+  if (!ut) return { ok: false, msg: 'Task record not found.' };
 
   const title = ut.tg_tasks?.title || 'Task';
   const s1Coins = ut.tg_tasks?.step1_coins || 50;
@@ -93,14 +93,14 @@ async function reviewTaskProof(utId, step, approve) {
       }).eq('id', utId);
       await tgApi('sendMessage', {
         chat_id: ut.tg_id,
-        text: `Approved! "${title}" proof accept ho gaya (+${s1Coins} Coins).\n3 ghante baad 5-min bonus karke +${s2Coins} Coins aur kama sakte ho.`
+        text: `Approved! Your proof for "${title}" was accepted (+${s1Coins} Coins).\nCome back in 3 hours to finish the 5-minute bonus for +${s2Coins} more Coins.`
       }).catch(() => {});
       return { ok: true, msg: `Approved (+${s1Coins} Coins)` };
     } else {
       await supabase.from('tg_user_tasks').update({ status: 'pending_ss1' }).eq('id', utId);
       await tgApi('sendMessage', {
         chat_id: ut.tg_id,
-        text: `"${title}" ka screenshot reject ho gaya. Real bot screenshot dobara submit karo.`
+        text: `Your screenshot for "${title}" was rejected. Please submit a genuine screenshot again.`
       }).catch(() => {});
       return { ok: true, msg: 'Rejected (Step 1)' };
     }
@@ -113,14 +113,14 @@ async function reviewTaskProof(utId, step, approve) {
       await supabase.from('tg_user_tasks').update({ status: 'completed' }).eq('id', utId);
       await tgApi('sendMessage', {
         chat_id: ut.tg_id,
-        text: `Awesome! "${title}" ka 3-hour bonus approve ho gaya (+${s2Coins} Coins credited).`
+        text: `Awesome! Your 3-hour bonus for "${title}" was approved (+${s2Coins} Coins credited).`
       }).catch(() => {});
       return { ok: true, msg: `Approved (+${s2Coins} Coins)` };
     } else {
       await supabase.from('tg_user_tasks').update({ status: 'step2_ready' }).eq('id', utId);
       await tgApi('sendMessage', {
         chat_id: ut.tg_id,
-        text: `"${title}" ka Step 2 screenshot reject ho gaya. Dobara real screenshot upload karo.`
+        text: `Your Step 2 screenshot for "${title}" was rejected. Please upload a genuine screenshot again.`
       }).catch(() => {});
       return { ok: true, msg: 'Rejected (Step 2)' };
     }
@@ -137,7 +137,7 @@ async function reviewWithdrawal(wdId, approve) {
     await supabase.from('tg_withdrawals').update({ status: 'paid' }).eq('id', wdId);
     await tgApi('sendMessage', {
       chat_id: wd.tg_id,
-      text: `Payout Sent! Aapka Rs.${wd.amount_inr} (${wd.method}) withdrawal complete ho gaya hai.`
+      text: `Payout Sent! Your Rs.${wd.amount_inr} (${wd.method}) withdrawal has been completed.`
     }).catch(() => {});
     return { ok: true, msg: 'Marked as Paid' };
   } else {
@@ -146,7 +146,7 @@ async function reviewWithdrawal(wdId, approve) {
     await supabase.from('tg_withdrawals').update({ status: 'rejected' }).eq('id', wdId);
     await tgApi('sendMessage', {
       chat_id: wd.tg_id,
-      text: `Withdrawal reject ho gaya aur ${wd.coins} Coins aapke wallet mein refund kar diye gaye hain.`
+      text: `Your withdrawal was rejected and ${wd.coins} Coins have been refunded to your wallet.`
     }).catch(() => {});
     return { ok: true, msg: 'Rejected & Refunded' };
   }
