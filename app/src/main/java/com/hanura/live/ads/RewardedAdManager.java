@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -18,6 +19,7 @@ import com.startapp.sdk.adsbase.adlisteners.VideoListener;
 
 public final class RewardedAdManager {
 
+    private static final String TAG = "HanuraAds";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private static Context appContext;
@@ -27,6 +29,7 @@ public final class RewardedAdManager {
     private static volatile boolean adReady = false;
     private static volatile boolean loading = false;
     private static volatile boolean showing = false;
+    private static volatile String lastError = "";
 
     private RewardedAdManager() { }
 
@@ -34,37 +37,62 @@ public final class RewardedAdManager {
         if (initialized || context == null) return;
         appContext = context.getApplicationContext();
         StartAppSDK.init(appContext, AdConfig.STARTIO_APP_ID, false);
+        StartAppSDK.setTestAdsEnabled(false);
         StartAppAd.disableSplash();
         initialized = true;
-        preload();
+        MAIN.postDelayed(RewardedAdManager::preload, 1500L);
+    }
+
+    public static boolean isReady() {
+        return adReady && readyAd != null;
     }
 
     public static void preload() {
         if (!initialized || appContext == null || loading || adReady) return;
         loading = true;
-        loadMode(StartAppAd.AdMode.REWARDED_VIDEO, true);
+        loadStage(0);
     }
 
-    private static void loadMode(final StartAppAd.AdMode mode, final boolean isVideo) {
+    private static void loadStage(final int stage) {
+        final StartAppAd.AdMode mode;
+        final boolean isVideo;
+        if (stage == 0) {
+            mode = StartAppAd.AdMode.REWARDED_VIDEO;
+            isVideo = true;
+        } else if (stage == 1) {
+            mode = StartAppAd.AdMode.FULLPAGE;
+            isVideo = false;
+        } else {
+            mode = StartAppAd.AdMode.AUTOMATIC;
+            isVideo = false;
+        }
+
         final StartAppAd ad = new StartAppAd(appContext);
         ad.loadAd(mode, new AdEventListener() {
             @Override
             public void onReceiveAd(@NonNull Ad received) {
+                Log.d(TAG, "Ad loaded stage " + stage + " (" + mode + ")");
                 loading = false;
                 adReady = true;
                 readyAd = ad;
                 readyIsVideo = isVideo;
+                lastError = "";
             }
 
             @Override
             public void onFailedToReceiveAd(@Nullable Ad failed) {
-                if (isVideo) {
-                    loadMode(StartAppAd.AdMode.FULLPAGE, false);
+                String err = (failed != null && failed.getErrorMessage() != null)
+                        ? failed.getErrorMessage()
+                        : "NO_FILL";
+                lastError = err;
+                Log.w(TAG, "Ad failed stage " + stage + " (" + mode + "): " + err);
+                if (stage < 2) {
+                    loadStage(stage + 1);
                     return;
                 }
                 loading = false;
                 adReady = false;
-                MAIN.postDelayed(RewardedAdManager::preload, 8000L);
+                MAIN.postDelayed(RewardedAdManager::preload, 6000L);
             }
         });
     }
@@ -81,7 +109,10 @@ public final class RewardedAdManager {
 
         if (!adReady || readyAd == null) {
             preload();
-            toast(activity, "Loading ad… try again in 3 seconds.");
+            String detail = (lastError != null && !lastError.isEmpty())
+                    ? " (" + lastError + ")"
+                    : "";
+            toast(activity, "Loading ad" + detail + "… try again in 3 seconds.");
             return;
         }
 
@@ -92,6 +123,7 @@ public final class RewardedAdManager {
         showing = true;
 
         final boolean[] rewarded = {false};
+        final boolean[] displayed = {false};
 
         if (isVideo) {
             adToShow.setVideoListener(new VideoListener() {
@@ -108,40 +140,53 @@ public final class RewardedAdManager {
             });
         }
 
-        boolean started = adToShow.showAd(new AdDisplayListener() {
+        boolean shown = adToShow.showAd(new AdDisplayListener() {
             @Override
             public void adHidden(Ad ad) {
                 showing = false;
+                if (!isVideo && displayed[0] && !rewarded[0]) {
+                    rewarded[0] = true;
+                    MAIN.post(() -> {
+                        if (!activity.isFinishing() && !activity.isDestroyed() && onRewarded != null) {
+                            onRewarded.run();
+                        }
+                    });
+                }
                 preload();
-                MAIN.post(() -> {
-                    if (activity.isFinishing() || activity.isDestroyed()) return;
-                    if (!isVideo && !rewarded[0]) {
-                        rewarded[0] = true;
-                        if (onRewarded != null) onRewarded.run();
-                    } else if (isVideo && !rewarded[0]) {
-                        toast(activity, "Watch the full video to claim your reward.");
-                    }
-                });
             }
 
-            @Override public void adDisplayed(Ad ad) { }
-            @Override public void adClicked(Ad ad) { }
+            @Override
+            public void adDisplayed(Ad ad) {
+                displayed[0] = true;
+            }
+
+            @Override
+            public void adClicked(Ad ad) { }
+
             @Override
             public void adNotDisplayed(Ad ad) {
                 showing = false;
+                String err = (ad != null && ad.getErrorMessage() != null)
+                        ? ad.getErrorMessage()
+                        : "Not displayed";
+                lastError = err;
+                toast(activity, "Ad unavailable (" + err + "). Try again.");
                 preload();
-                toast(activity, "Could not display ad. Try again shortly.");
             }
         });
 
-        if (!started) {
+        if (!shown) {
             showing = false;
+            toast(activity, "Ad failed to open. Retrying…");
             preload();
-            toast(activity, "Ad not ready yet. Tap again in 3 seconds.");
         }
     }
 
-    private static void toast(Context ctx, String msg) {
-        Toast.makeText(ctx.getApplicationContext(), msg, Toast.LENGTH_SHORT).show();
+    private static void toast(final Activity activity, final String msg) {
+        MAIN.post(() -> {
+            if (!activity.isFinishing() && !activity.isDestroyed()) {
+                Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 }

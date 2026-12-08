@@ -53,5 +53,6 @@ dependencies {
     implementation 'com.squareup.okhttp3:okhttp:4.11.0'
 
     // Start.io SDK
+    implementation 'com.google.android.gms:play-services-ads-identifier:18.0.1'
     implementation 'com.startapp:inapp-sdk:5.0.2'
 }
